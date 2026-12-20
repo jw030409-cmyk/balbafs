@@ -52,6 +52,16 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
 #tmDlg h3{margin:16px 0 6px;font-size:16px}
 .tmconf{margin-top:10px;padding:12px;border-radius:12px;border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .tmconf p{margin:0 0 8px;font-weight:700}
+.rolebar{gap:10px;align-items:center}
+.rolebar select{min-height:36px}
+.rlegend{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.rlegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px}
+.roletip{margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.roletip ul{margin:4px 0 6px;padding-left:20px}
+.rg{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.rg:first-child{border-top:0}
+.rg ul{margin:4px 0 0;padding-left:18px;font-size:14px}
+.rdot{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px}
 .robanner{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#fff4d6;color:#5a4300;border:1px solid #f0c75e;font-size:14px}
 .mlist{display:grid;gap:6px;margin-top:10px}
 .mlist>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;border:1px solid var(--line)}
@@ -71,7 +81,7 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
     <button id="tabReport" role="tab" aria-selected="false">리포트</button>
     <button id="tabSquad" role="tab" aria-selected="false">선수단</button>
   </div>
-  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.21-1</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
+  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.21-2</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
 </div></header>
 
 <style>
@@ -376,6 +386,9 @@ body.present #stepNote{font-size:22px;font-weight:700;border:0;background:transp
   <div class="bgrid">
     <div>
       <svg id="board" viewBox="-22 -14 444 228" role="img" aria-label="풋살 코트 작전판"></svg>
+      <div class="row rolebar" style="margin-top:10px"><label class="muted">말 표시 <select id="bLabel" aria-label="말에 표시할 내용"><option value="role">역할 (픽·알·피)</option><option value="num">번호</option><option value="name">등번호·이름</option></select></label><label class="muted">역할 집중 <select id="bFocus" aria-label="역할 집중"><option value="">전체 보기</option><option value="fixo">픽소만</option><option value="ala">알라만</option><option value="pivo">피보만</option><option value="gk">골키퍼만</option></select></label><label class="row chk muted"><input id="bOppRole" type="checkbox"> 상대 역할도</label>
+        <span class="rlegend"><i style="background:#22c55e"></i>픽소 <i style="background:#38bdf8"></i>알라 <i style="background:#fb923c"></i>피보 <i style="background:#ffd23f"></i>GK</span></div>
+      <div id="roleTip" class="roletip" hidden></div>
       <div class="card stepnote" style="margin-top:12px"><label for="stepNote"><b id="noteHead">1단계 설명</b> <span class="muted">누가 · 언제 · 왜 움직이는지</span></label>
         <textarea id="stepNote" rows="3" placeholder="예: 공이 측면에 들어가면 5번이 압박, 4번은 안쪽 패스길 차단"></textarea></div>
       <div class="card" style="margin-top:12px">
@@ -411,8 +424,12 @@ body.present #stepNote{font-size:22px;font-weight:700;border:0;background:transp
         <h2>포메이션</h2>
         <div class="row" style="margin-bottom:8px"><select id="fUs" aria-label="우리 팀 포메이션" style="flex:1"></select><button id="fUsGo">우리 적용</button></div>
         <div class="row"><select id="fOpp" aria-label="상대 팀 포메이션" style="flex:1"></select><button id="fOppGo">상대 적용</button></div>
-        <h2 style="margin:14px 0 8px">우리 선수 배정</h2>
-        <div id="assign" style="display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center"></div>
+        <h2 style="margin:14px 0 8px">우리 선수 배정 · 역할</h2>
+        <div id="assign" style="display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center"></div>
+      </div>
+      <div class="card">
+        <h2>포지션 역할 쉽게 보기</h2>
+        <div id="roleGuide"></div>
       </div>
       <div class="card">
         <h2>기본 작전집</h2>
@@ -1308,6 +1325,71 @@ addEventListener('keydown', e => {
   else if(/^[1-8]$/.test(e.key)) tag(+e.key-1);
 });
 
+/* ---------- futsal positions on the board: 골키퍼 · 픽소 · 알라 · 피보 ---------- */
+const ROLE_DEF = {
+  gk:{n:'골키퍼', s:'GK', c:'#ffd23f', g:'gk'}, fixo:{n:'픽소', s:'픽', c:'#22c55e', g:'fixo'},
+  alaL:{n:'왼쪽 알라', s:'알', c:'#38bdf8', g:'ala'}, alaR:{n:'오른쪽 알라', s:'알', c:'#38bdf8', g:'ala'},
+  pivo:{n:'피보', s:'피', c:'#fb923c', g:'pivo'}, uni:{n:'유니버설', s:'유', c:'#c084fc', g:'uni'}
+};
+const ROLE_GUIDE = {
+  gk:{t:'골키퍼', d:'골문을 지키고, 공을 잡으면 가장 먼저 공격을 시작하는 사람', k:['슈팅 각을 좁히러 한 발 앞으로', '공을 잡으면 빈 동료에게 빠르게 굴리거나 던지기', '수비 라인에게 "왼쪽!", "뒤에!"처럼 말로 알려 주기']},
+  fixo:{t:'픽소 (수비형)', d:'맨 뒤 가운데를 지키는 팀의 기둥. 축구의 센터백 + 수비형 미드필더', k:['공격할 때도 항상 한 명은 뒤에 남아 역습 대비', '상대 피보를 등 뒤에서 바짝 막기', '뒤에서 좌우로 공을 돌려 공격 방향 바꾸기']},
+  ala:{t:'알라 (측면)', d:'좌우 측면을 오르내리는 윙어. 가장 많이 뛰는 자리', k:['공격 땐 터치라인 쪽으로 넓게 서서 수비를 벌리기', '1대1 돌파, 안쪽으로 파고들어 슈팅', '공을 뺏기면 바로 돌아와 상대 알라 막기']},
+  pivo:{t:'피보 (최전방)', d:'상대 골대 앞에서 등지고 버티는 공격의 중심. 축구의 타깃형 스트라이커', k:['수비를 등으로 밀어 공 받을 자리 만들기', '받으면 돌아서 슈팅하거나 들어오는 알라에게 내주기', '수비 땐 가장 먼저 상대 픽소에게 압박']},
+  uni:{t:'유니버설', d:'정해진 자리 없이 모든 역할을 돌아가며 하는 선수(4-0 로테이션)', k:['패스하고 빈자리로 움직이기', '자리를 바꿀 때 누가 뒤를 지키는지 말하기']}
+};
+var roleCache = null;
+function autoRoles(P, side){
+  const pre = side==='us' ? 'h' : 'a', ids = [2,3,4,5].map(i => pre+i).filter(id => P[id]); const r = {[pre+'1']:'gk'}; if(ids.length < 4) return r;
+  const ax = id => side==='us' ? P[id].x : 400 - P[id].x, ay = id => side==='us' ? P[id].y : 200 - P[id].y, cen = id => Math.abs(ay(id) - 100);
+  const byX = ids.slice().sort((a,b) => ax(a)-ax(b) || cen(a)-cen(b)); r[byX[0]] = 'fixo';
+  const rest = byX.slice(1), piv = rest.slice().sort((a,b) => ax(b)-ax(a) || cen(a)-cen(b))[0]; r[piv] = 'pivo';
+  const al = rest.filter(id => id!==piv).sort((a,b) => ay(a)-ay(b)); r[al[0]] = 'alaL'; r[al[1]] = 'alaR';
+  return r;
+}
+function rolesFromTpl(t, steps){
+  const r = autoRoles(steps[0].p, 'us'), txt = (t.seq||[]).map(s0 => s0.n||'').join(' ') + ' ' + (t.keys||[]).join(' ');
+  const want = {}; for(const m of txt.matchAll(/(픽소|피보)\s*\(\s*(\d)번/g)) want['h'+m[2]] = m[1]==='픽소' ? 'fixo' : 'pivo';
+  for(const m of txt.matchAll(/(\d)번\s*\(\s*(픽소|피보)/g)) want['h'+m[1]] = m[2]==='픽소' ? 'fixo' : 'pivo';
+  for(const [id, role] of Object.entries(want)){ const other = Object.keys(r).find(k => r[k]===role); if(other && other!==id){ r[other] = r[id]; } r[id] = role; }
+  if(/4-0|파워플레이 ·/.test(t.name)) ['h2','h3','h4','h5'].forEach(id => r[id] = 'uni');
+  return r;
+}
+function roleOf(id){
+  if(id==='ball') return null; const side = id[0]==='h' ? 'us' : 'opp';
+  if(side==='us' && tac.roles && tac.roles[id]) return tac.roles[id];
+  if(!roleCache || roleCache.k!==tac.steps[0]){ roleCache = {k:tac.steps[0], us:autoRoles(tac.steps[0].p, 'us'), opp:autoRoles(tac.steps[0].p, 'opp')}; }
+  return roleCache[side][id] || (id.endsWith('1') ? 'gk' : 'uni');
+}
+var bLabel = (() => { try{ return localStorage.getItem('balba_blabel') || 'role'; }catch(e){ return 'role'; } })(), bFocus = '', bOppRole = false;
+$('bLabel').value = bLabel; $('bLabel').onchange = () => { bLabel = $('bLabel').value; try{ localStorage.setItem('balba_blabel', bLabel); }catch(e){} renderBoard(); };
+$('bFocus').onchange = () => { bFocus = $('bFocus').value; renderBoard(); };
+$('bOppRole').onchange = () => { bOppRole = $('bOppRole').checked; renderBoard(); };
+const inFocus = id => !bFocus || id==='ball' || (id[0]==='h' && ROLE_DEF[roleOf(id)] && ROLE_DEF[roleOf(id)].g===bFocus);
+function dirText(dx, dy){
+  const m = Math.round(Math.hypot(dx, dy)/10); if(m < 1) return '제자리에서 조금';
+  const f = Math.abs(dx) >= Math.abs(dy)*0.6 ? (dx > 0 ? '앞으로' : '뒤로') : '', s0 = Math.abs(dy) >= Math.abs(dx)*0.6 ? (dy < 0 ? '왼쪽으로' : '오른쪽으로') : '';
+  return `${[f, s0].filter(Boolean).join(' ').replace('앞으로 왼쪽으로', '왼쪽 앞으로').replace('앞으로 오른쪽으로', '오른쪽 앞으로').replace('뒤로 왼쪽으로', '왼쪽 뒤로').replace('뒤로 오른쪽으로', '오른쪽 뒤로')} 약 ${m}m`;
+}
+function renderRoleTip(){
+  const box = $('roleTip'); if(!box) return;
+  if(!bFocus){ box.hidden = true; return; }
+  const G = ROLE_GUIDE[bFocus], ids = ['h1','h2','h3','h4','h5'].filter(id => ROLE_DEF[roleOf(id)] && ROLE_DEF[roleOf(id)].g===bFocus);
+  const s0 = step(), lines = [];
+  ids.forEach(id => { const who = ROLE_DEF[roleOf(id)].n + (id==='h1' ? '' : `(${id.slice(1)}번)`);
+    const ds = (s0.d||[]).filter(d => d.pid===id);
+    if(!ds.length){ lines.push(`${who}: 이번 단계는 자리를 지켜요${bFocus==='fixo' ? ' — 뒤에서 균형 잡기' : bFocus==='pivo' ? ' — 수비를 등지고 버티기' : ''}.`); return; }
+    ds.forEach(d => { const p = s0.p[id], dx = d.x2 - p.x, dy = d.y2 - p.y;
+      lines.push(`${who}: ${d.t==='pass' ? `패스해요 (${dirText(d.x2 - p.x, d.y2 - p.y)})` : d.t==='drib' ? `공을 몰고 ${dirText(dx, dy)} 가요` : d.t==='run' ? `${dirText(dx, dy)} 뛰어요` : '표시된 구역을 맡아요'}.`); }); });
+  box.hidden = false;
+  box.innerHTML = `<b style="color:${ROLE_DEF[Object.keys(ROLE_DEF).find(k => ROLE_DEF[k].g===bFocus)].c}">● ${esc(G.t)}</b> <span class="muted">— ${esc(G.d)}</span><div style="margin-top:6px"><b>${tac.cur+1}단계에서 할 일</b><ul>${lines.map(l => `<li>${esc(l)}</li>`).join('') || '<li>이 역할을 맡은 선수가 없어요.</li>'}</ul></div><div class="muted" style="font-size:13px">기억할 것: ${G.k.map(esc).join(' · ')}</div>`;
+}
+function renderRoleGuide(){
+  $('roleGuide').innerHTML = ['gk','fixo','ala','pivo'].map(k => { const G = ROLE_GUIDE[k], c = ROLE_DEF[Object.keys(ROLE_DEF).find(x => ROLE_DEF[x].g===k)].c;
+    return `<div class="rg"><span class="rdot" style="background:${c}"></span><div><b>${esc(G.t)}</b><div class="muted" style="font-size:13px">${esc(G.d)}</div><ul>${G.k.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`; }).join('') +
+    `<p class="muted" style="margin:8px 0 0;font-size:13px">아마추어 팀은 처음엔 <b>역할을 고정</b>하고 연습하는 게 좋아요. 익숙해지면 4-0 로테이션처럼 자리를 바꾸는 작전으로 넘어가세요. 작전판 위 <b>"역할 집중"</b>에서 역할을 고르면 그 역할만 보이고, 단계마다 할 일이 글로 나와요.</p>`;
+}
+
 /* ---------- tactics board ---------- */
 const svg = $('board'), NS = 'http://www.w3.org/2000/svg';
 const FORM = {
@@ -1340,6 +1422,7 @@ ${[0,1,2,3,4,5,6,7].map(i => `<rect x="${i*50}" y="0" width="50" height="200" fi
 function pt(e){ const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
 const ci = c => Math.max(0, COLORS.indexOf(c));
 function dEl(d, i, extra=''){
+  if(bFocus && d.pid && d.pid!=='ball' && !inFocus(d.pid)) extra += ' opacity=".2"';
   if(d.t==='zone'){ const x = Math.min(d.x1,d.x2), y = Math.min(d.y1,d.y2);
     return `<rect data-d="${i}" x="${x}" y="${y}" width="${Math.abs(d.x2-d.x1)}" height="${Math.abs(d.y2-d.y1)}" rx="4" fill="${d.c}" fill-opacity=".2" stroke="${d.c}" stroke-width="1.2" stroke-dasharray="4 3" ${extra}/>`; }
   const dash = d.t==='pass' ? 'stroke-dasharray="6 4"' : d.t==='drib' ? 'stroke-dasharray="1 4"' : '';
@@ -1349,9 +1432,11 @@ function pieceEl(id, p){
   if(id==='ball') return `<g class="pc" data-id="ball" transform="translate(${p.x} ${p.y})"><circle r="5.5" fill="#fff" stroke="#111" stroke-width="1.2"/><circle r="2" fill="#111"/></g>`;
   const us = id[0]==='h', gk = id.endsWith('1');
   const fill = us ? (gk ? '#ffd23f' : '#2f6bff') : (gk ? '#ffa94d' : '#ff6b5b');
-  const pl = us && tac.names ? roster.find(x => x.id===tac.names[id]) : null;
-  const lab = pl && pl.no ? String(pl.no) : gk ? 'GK' : id.slice(1);
-  return `<g class="pc" data-id="${id}" transform="translate(${p.x} ${p.y})"><circle r="9.5" fill="${fill}" stroke="#0b0d12" stroke-width="1.5"/><text text-anchor="middle" dy="3.2" fill="${us && !gk ? '#ffffff' : '#0b0d12'}">${esc(lab)}</text>${pl?`<text text-anchor="middle" y="19" fill="#fff" stroke="#0b0d12" stroke-width="2.2" paint-order="stroke" style="font-size:7.5px">${esc(pl.name.slice(0,5))}</text>`:''}</g>`;
+  const pl = us && tac.names ? roster.find(x => x.id===tac.names[id]) : null, rk = roleOf(id), rd = ROLE_DEF[rk] || ROLE_DEF.uni, showRole = bLabel==='role' && (us || bOppRole);
+  const lab = showRole ? rd.s : bLabel==='name' && pl && pl.no ? String(pl.no) : (pl && pl.no ? String(pl.no) : gk ? 'GK' : id.slice(1));
+  const sub = showRole ? (us ? rd.n.replace('왼쪽 ', '').replace('오른쪽 ', '') + (pl ? ' · ' + pl.name.slice(0,4) : '') : '상대 ' + rd.n.replace('왼쪽 ', '').replace('오른쪽 ', '')) : (pl ? pl.name.slice(0,5) : '');
+  const ring = showRole && !gk ? `stroke="${rd.c}" stroke-width="2.8"` : 'stroke="#0b0d12" stroke-width="1.5"', dim = inFocus(id) ? '' : ' opacity=".28"';
+  return `<g class="pc" data-id="${id}" transform="translate(${p.x} ${p.y})"${dim}><circle r="9.5" fill="${fill}" ${ring}/><text text-anchor="middle" dy="3.2" fill="${us && !gk ? '#ffffff' : '#0b0d12'}">${esc(lab)}</text>${sub?`<text text-anchor="middle" y="19" fill="#fff" stroke="#0b0d12" stroke-width="2.2" paint-order="stroke" style="font-size:7px">${esc(sub)}</text>`:''}</g>`;
 }
 function ghostEl(){
   if(!ghost || tac.cur===0) return '';
@@ -1379,15 +1464,15 @@ function renderBoard(pos, draws){
   $('noteHead').textContent = `${tac.cur+1}단계 설명`;
   $('steps').innerHTML = tac.steps.map((_,i) => `<button data-s="${i}" class="${i===tac.cur?'on':''}" aria-label="${i+1}단계">${i+1}</button>`).join('');
   $('bOpp').classList.toggle('on', tac.opp);
-  renderAssign();
+  renderAssign(); renderRoleTip();
 }
 function renderAssign(){
   const el = $('assign'); if(!el) return;
-  if(!roster.length){ el.innerHTML = '<span class="muted" style="grid-column:1/-1">선수단 탭에 명단을 넣으면 이름이 코트에 나와요.</span>'; return; }
+  if(!roster.length && false){ return; }
   const n = tac.names || {};
-  el.innerHTML = ['h1','h2','h3','h4','h5'].map(id => `<label for="as_${id}" class="muted">${id==='h1'?'GK':id.slice(1)+'번'}</label><select id="as_${id}" data-as="${id}"><option value="">미지정</option>${roster.map(p => `<option value="${esc(p.id)}" ${n[id]===p.id?'selected':''}>${esc(plName(p.id))}</option>`).join('')}</select>`).join('');
+  el.innerHTML = ['h1','h2','h3','h4','h5'].map(id => `<label for="as_${id}" class="muted">${id==='h1'?'GK':id.slice(1)+'번'}</label><select id="as_${id}" data-as="${id}"><option value="">선수 미지정</option>${roster.map(p => `<option value="${esc(p.id)}" ${n[id]===p.id?'selected':''}>${esc(plName(p.id))}</option>`).join('')}</select>${id==='h1' ? '<span class="muted" style="font-size:13px">골키퍼</span>' : `<select data-ar="${id}" aria-label="${id.slice(1)}번 역할">${['fixo','alaL','alaR','pivo','uni'].map(k => `<option value="${k}" ${roleOf(id)===k?'selected':''}>${ROLE_DEF[k].n}</option>`).join('')}</select>`}`).join('');
 }
-$('assign').onchange = e => { const s = e.target.closest('[data-as]'); if(!s) return; snap(); tac.names = {...(tac.names||{}), [s.dataset.as]: s.value}; renderBoard(); };
+$('assign').onchange = e => { const r0 = e.target.closest('[data-ar]'); if(r0){ snap(); const cur = {}; ['h2','h3','h4','h5'].forEach(id => cur[id] = roleOf(id)); const me = r0.dataset.ar, old = cur[me]; if(r0.value!=='uni'){ const other = Object.keys(cur).find(k => k!==me && cur[k]===r0.value); if(other) cur[other] = old; } cur[me] = r0.value; tac.roles = {h1:'gk', ...cur}; renderBoard(); return; } const s = e.target.closest('[data-as]'); if(!s) return; snap(); tac.names = {...(tac.names||{}), [s.dataset.as]: s.value}; renderBoard(); };
 let drag = null, tmp = null, carryOn = true, ghost = true;
 /* an arrow drawn from a piece says where that piece (or the ball) goes in the next step */
 function nearest(p){
@@ -1481,7 +1566,7 @@ $('bUndo').onclick = undo;
 $('bClearD').onclick = () => { snap(); step().d = []; renderBoard(); };
 $('bOpp').onclick = () => { tac.opp = !tac.opp; renderBoard(); };
 function applyForm(f){ snap(); const s = step().p; for(const id in f){ const from = {...s[id]}; s[id] = f[id]; carry(id, from, f[id]); } renderBoard(); }
-$('fUsGo').onclick = () => applyForm(formation($('fUs').value,'us'));
+$('fUsGo').onclick = () => { applyForm(formation($('fUs').value,'us')); tac.roles = null; roleCache = null; renderBoard(); };
 $('fOppGo').onclick = () => applyForm(formation($('fOpp').value,'opp'));
 const flip = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); };
 $('sCarry').onclick = () => { carryOn = !carryOn; flip($('sCarry'), carryOn); toast(carryOn ? '옮긴 위치가 뒤 단계에도 이어져요.' : '지금 단계만 바뀌어요.'); };
@@ -1890,7 +1975,7 @@ const tplNote = () => { const t = TPL[+$('tplSel').value];
 $('tplSel').onchange = tplNote; tplNote();
 $('tplGo').onclick = () => {
   const t = TPL[+$('tplSel').value]; snap();
-  tac = {steps:buildTpl(t), cur:0, opp:true, name:t.name, id:null, names:tac.names||{}};
+  tac = {steps:buildTpl(t), cur:0, opp:true, name:t.name, id:null, names:tac.names||{}}; tac.roles = rolesFromTpl(t, tac.steps);
   if(t.def){ oppMode = 'off'; $('oppMode').value = 'off'; }
   $('pName').value = t.name; renderBoard(); toast(`'${t.name}'을 불러왔어요. ▶ 재생으로 확인하고 우리 팀에 맞게 고쳐 보세요.`);
 };
@@ -1908,7 +1993,7 @@ async function renderPlays(){
   $('pEmpty').style.display = ps.length ? 'none' : '';
   $('plays').onclick = async e => {
     const l = e.target.closest('[data-load]'), r = e.target.closest('[data-rm]');
-    if(l){ const p = ps.find(x => x.id===l.dataset.load); if(p){ snap(); tac = {steps:JSON.parse(JSON.stringify(p.steps)), cur:0, opp:p.opp!==false, name:p.name, id:p.id, names:p.names||{}}; $('pName').value = p.name; $('pFolder').value = p.folder||''; renderBoard(); toast(`'${p.name}' 작전을 열었어요.`); } }
+    if(l){ const p = ps.find(x => x.id===l.dataset.load); if(p){ snap(); tac = {steps:JSON.parse(JSON.stringify(p.steps)), cur:0, opp:p.opp!==false, name:p.name, id:p.id, names:p.names||{}, roles:p.roles||null}; $('pName').value = p.name; $('pFolder').value = p.folder||''; renderBoard(); toast(`'${p.name}' 작전을 열었어요.`); } }
     if(r){ if(r.dataset.sure){ await remove(r.dataset.rm); await savePlayIndex(r.dataset.rm,false); renderPlays(); toast('작전을 삭제했어요.'); } else { r.dataset.sure = 1; r.textContent = '정말 삭제'; } }
   };
 }
@@ -1916,12 +2001,12 @@ $('pSave').onclick = async () => {
   const name = $('pName').value.trim(); if(!name){ toast('작전 이름을 적어 주세요.'); $('pName').focus(); return; }
   if(!tac.id || tac.name!==name) tac.id = 'p_'+Date.now().toString(36);
   tac.name = name;
-  await store(tac.id, {kind:'play', name, folder:$('pFolder').value.trim(), steps:tac.steps, opp:tac.opp, names:tac.names||{}, at:Date.now()}); await savePlayIndex(tac.id,true);
+  await store(tac.id, {kind:'play', name, folder:$('pFolder').value.trim(), steps:tac.steps, opp:tac.opp, names:tac.names||{}, roles:tac.roles||null, at:Date.now()}); await savePlayIndex(tac.id,true);
   renderPlays(); toast(`'${name}' 작전을 저장했어요.`);
 };
 $('pNew').onclick = () => { snap(); tac = blank(); $('pName').value = ''; renderBoard(); };
 function openPlay(p, label){
-  snap(); tac = {steps:JSON.parse(JSON.stringify(p.steps)), cur:0, opp:p.opp!==false, name:p.name||'', id:null, names:p.names||{}};
+  snap(); tac = {steps:JSON.parse(JSON.stringify(p.steps)), cur:0, opp:p.opp!==false, name:p.name||'', id:null, names:p.names||{}, roles:p.roles||null};
   $('pName').value = p.name||''; renderBoard(); toast(`'${p.name||'작전'}' ${label||'작전을 열었어요.'}`);
 }
 /* team sharing through the shared collection */
@@ -1943,7 +2028,7 @@ $('tShare').onclick = async () => {
   if(!db){ toast('팀 공유를 쓸 수 없는 화면이에요. 작전 코드를 써 주세요.'); return; }
   const name = $('pName').value.trim() || tac.name; if(!name){ toast('작전 이름을 먼저 적어 주세요.'); $('pName').focus(); return; }
   const id = 't_'+Date.now().toString(36);
-  try{ await db.doc('team_plays/'+id).set({name, steps:tac.steps, opp:tac.opp, names:tac.names||{}, by:uid, at:Date.now()}); toast(`'${name}' 작전을 팀에 공유했어요.`); }
+  try{ await db.doc('team_plays/'+id).set({name, steps:tac.steps, opp:tac.opp, names:tac.names||{}, roles:tac.roles||null, by:uid, at:Date.now()}); toast(`'${name}' 작전을 팀에 공유했어요.`); }
   catch(err){ toast('공유할 권한이 없어요. 앱 주인에게 편집 권한을 받아야 해요.'); }
 };
 const enc = o => 'BALBA1:' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
@@ -3265,7 +3350,7 @@ function start(d){
   if(d && d.tac && Array.isArray(d.tac.steps)) tac = d.tac;
   const md = (d && d.match) || LS.get('match_draft'); if(md && Array.isArray(md.log)){ M = {...newMatch(), ...md, running:false}; if(md.names){ $('mUs').value = md.names[0]; $('mOpp').value = md.names[1]; } }
   mRender(); mStartTick(); renderPast(); loadSession(); loadCup();
-  renderBoard(); renderEvents(); renderPlays(); loadRoster(); renderTeam(); drawMini(); drawGm(); evInit(); loadDues(); loadPlan(); renderTeamMode(); mlLoad(); renderFix();
+  renderBoard(); renderEvents(); renderPlays(); loadRoster(); renderTeam(); drawMini(); drawGm(); evInit(); loadDues(); loadPlan(); renderTeamMode(); mlLoad(); renderFix(); renderRoleGuide();
   showTab(location.hash.slice(1));
   initCaps();
 }
