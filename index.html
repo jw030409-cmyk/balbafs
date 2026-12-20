@@ -79,9 +79,10 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
     <button id="tabCup" role="tab" aria-selected="false">대회</button>
     <button id="tabTrain" role="tab" aria-selected="false">훈련</button>
     <button id="tabReport" role="tab" aria-selected="false">리포트</button>
+    <button id="tabMoney" role="tab" aria-selected="false">회계</button>
     <button id="tabSquad" role="tab" aria-selected="false">선수단</button>
   </div>
-  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.21-2</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
+  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.21-3</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
 </div></header>
 
 <style>
@@ -724,6 +725,49 @@ td.top{background:color-mix(in srgb,var(--acc) 45%,transparent);font-weight:900}
     </div>
   </div>
 </section>
+<style>#viewMoney{display:none}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+@media(max-width:980px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.lgtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.lgtiles div{padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.lgtiles small{display:block;color:var(--mute);font-size:12px}
+.lgtiles b{font-size:20px;font-variant-numeric:tabular-nums}
+#lgRows{list-style:none;margin:10px 0 0;padding:0}
+#lgRows li{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.lgd{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.lgm{font-size:14px;min-width:0;overflow-wrap:anywhere}
+.lgin{color:#1f9d55;font-variant-numeric:tabular-nums}.lgout{color:var(--opp);font-variant-numeric:tabular-nums}
+.lgform{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
+.lgform input,.lgform select{min-height:44px;width:100%}
+</style>
+<section id="viewMoney" aria-label="회계">
+  <div class="mgrid">
+    <div class="card">
+      <h2>회비 관리</h2>
+      <div class="row"><input id="duTerm" type="text" list="duTerms" placeholder="기간 (예: 2027-1학기)" style="flex:1;min-width:0" aria-label="회비 기간"><datalist id="duTerms"></datalist><input id="duAmt" type="text" inputmode="numeric" placeholder="금액(원)" style="width:110px" aria-label="회비 금액"></div>
+      <div class="att" id="duList"></div>
+      <p id="duSum" style="margin:8px 0 0"></p>
+      <div class="row" style="margin-top:8px"><button id="duCopy">미납자 공지 복사</button><button id="duAll">전원 납부</button></div>
+      <p class="muted" style="margin:8px 0 0">이름을 누르면 납부/미납이 바뀌어요. 계좌번호 같은 정보는 앱에 저장하지 말고 단톡방 공지로 따로 알려 주세요.</p>
+
+      <p class="muted" style="margin:6px 0 0">납부를 체크하면 오른쪽 가계부에 <b>회비 수입</b>으로 자동으로 적혀요. 체크를 풀면 같이 지워져요.</p>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">동아리 가계부</h2><select id="lgMonth" aria-label="기간"></select></div>
+      <p id="lgLock" class="muted" hidden></p>
+      <div id="lgBody">
+        <div class="team" style="margin-top:10px"><button id="lgIn" class="on">+ 수입</button><button id="lgOut">− 지출</button></div>
+        <div class="lgform"><input id="lgAmt" type="text" inputmode="numeric" placeholder="금액 (원)" aria-label="금액"><select id="lgCat" aria-label="분류"></select><input id="lgDate" type="date" aria-label="날짜" class="dt"><input id="lgMemo" type="text" placeholder="메모 (예: 3월 구장비)" aria-label="메모"></div>
+        <div class="row" style="margin-top:8px"><button id="lgAdd" class="on" style="flex:1">적기</button></div>
+        <div id="lgTiles" class="lgtiles"></div>
+        <div id="lgCats"></div>
+        <ul id="lgRows"></ul>
+        <div class="row" style="margin-top:12px"><label class="muted" style="display:flex;gap:6px;align-items:center">이월금 <input id="lgOpen" type="text" inputmode="numeric" placeholder="0" style="width:110px" aria-label="이월금"></label><button id="lgReport">결산 공지 복사</button><button id="lgCsv">엑셀(CSV) 저장</button></div>
+        <p class="muted" style="margin:8px 0 0;font-size:13px">금액 칸에서 엔터를 눌러도 바로 적혀요. 영수증 사진이나 계좌번호는 앱에 넣지 말고 따로 보관해 주세요.</p>
+      </div>
+    </div>
+  </div>
+</section>
 <section id="viewSquad" aria-label="선수단">
   <div class="sgrid">
     <div class="card">
@@ -737,12 +781,6 @@ td.top{background:color-mix(in srgb,var(--acc) 45%,transparent);font-weight:900}
       <p class="muted" style="margin:8px 0 0">픽소: 수비 · 알라: 측면 · 피보: 최전방. 별(★)은 실력 등급으로, 팀을 고르게 나눌 때만 써요. 칸을 고치면 바로 저장돼요.</p>
       <div class="roster" id="roster"></div>
       <p id="rEmpty" class="muted">아직 명단이 없어요. 부원을 추가해 보세요.</p>
-      <h2 style="margin:18px 0 6px">회비 관리</h2>
-      <div class="row"><input id="duTerm" type="text" list="duTerms" placeholder="기간 (예: 2027-1학기)" style="flex:1;min-width:0" aria-label="회비 기간"><datalist id="duTerms"></datalist><input id="duAmt" type="text" inputmode="numeric" placeholder="금액(원)" style="width:110px" aria-label="회비 금액"></div>
-      <div class="att" id="duList"></div>
-      <p id="duSum" style="margin:8px 0 0"></p>
-      <div class="row" style="margin-top:8px"><button id="duCopy">미납자 공지 복사</button><button id="duAll">전원 납부</button></div>
-      <p class="muted" style="margin:8px 0 0">이름을 누르면 납부/미납이 바뀌어요. 계좌번호 같은 정보는 앱에 저장하지 말고 단톡방 공지로 따로 알려 주세요.</p>
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">개인 기록</h2>
@@ -883,7 +921,7 @@ $('bkFile').onchange = async e => {
     const data = JSON.parse(await f.text()); if(data.app!=='balbaFS') throw 0;
     if(Array.isArray(data.roster)){ roster = data.roster; await store('roster', {kind:'roster', players:roster, at:Date.now()}); }
     if(data.cup && Array.isArray(data.cup.teams)){ cup = {...cup, ...data.cup}; $('cName').value = cup.name || '제1회 발바컵'; await store('cup', {...cup, at:Date.now()}); }
-    if(data.extra){ if(data.extra.dues && data.extra.dues.terms){ dues = {kind:'dues', terms:data.extra.dues.terms, cur:data.extra.dues.cur||''}; await store('dues', {...dues, at:Date.now()}); $('duTerm').value = dues.cur; } if(data.extra.evlocal && !db){ LS.set('evlocal', data.extra.evlocal); evInit(); } }
+    if(data.extra){ if(data.extra.dues && data.extra.dues.terms){ dues = {kind:'dues', terms:data.extra.dues.terms, cur:data.extra.dues.cur||'', ledger:data.extra.dues.ledger||[], open:+data.extra.dues.open||0}; await store('dues', {...dues, at:Date.now()}); $('duTerm').value = dues.cur; } if(data.extra.evlocal && !db){ LS.set('evlocal', data.extra.evlocal); evInit(); } }
     let n = 0; for(const d of (data.docs||[])){ if(!d || !d.id || !d.kind || !IDX[d.kind]) continue; const {id, ...rest} = d; await store(id, rest); indexLS(d.kind, id, true); n++; }
     toast(`백업을 불러왔어요. 선수 ${roster.length}명, 기록 ${n}개.`);
     renderPick(); renderAssign(); renderSquad(); renderPlays(); renderPast(); renderCup(); loadSession(); if(curKey) loadEvents();
@@ -892,7 +930,7 @@ $('bkFile').onchange = async e => {
 };
 
 /* ---------- tabs ---------- */
-const TABS = {video:['tabVideo','viewVideo'], board:['tabBoard','viewBoard'], match:['tabMatch','viewMatch'], cup:['tabCup','viewCup'], train:['tabTrain','viewTrain'], report:['tabReport','viewReport'], squad:['tabSquad','viewSquad']};
+const TABS = {video:['tabVideo','viewVideo'], board:['tabBoard','viewBoard'], match:['tabMatch','viewMatch'], cup:['tabCup','viewCup'], train:['tabTrain','viewTrain'], report:['tabReport','viewReport'], money:['tabMoney','viewMoney'], squad:['tabSquad','viewSquad']};
 let view = 'video';
 function showTab(v){
   if(!TABS[v]) v = 'video'; view = v;
@@ -904,6 +942,7 @@ function showTab(v){
   if(v==='cup') renderCup();
   if(v==='match') renderSubs();
   if(v==='report') renderReport();
+  if(v==='money'){ renderDues(); renderLedger(); }
 }
 for(const k in TABS) $(TABS[k][0]).onclick = () => showTab(k);
 addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -2810,7 +2849,7 @@ IDX.tplan = 'tplans';
 
 /* ---------- dues (Spond style payments tracker) ---------- */
 var dues = {kind:'dues', terms:{}, cur:''}, duesT;
-async function loadDues(){ const v = await load('dues'); if(v && v.terms) dues = {kind:'dues', terms:v.terms, cur:v.cur||''}; $('duTerm').value = dues.cur || ''; renderDues(); }
+async function loadDues(){ const v = await load('dues'); if(v && v.terms) dues = {kind:'dues', terms:v.terms, cur:v.cur||'', ledger:Array.isArray(v.ledger) ? v.ledger : [], open:+v.open||0}; $('duTerm').value = dues.cur || ''; renderDues(); if(typeof renderLedger==='function') renderLedger(); }
 const saveDues = () => { clearTimeout(duesT); duesT = setTimeout(() => store('dues', {...dues, at:Date.now()}), 400); };
 const duTerm = () => $('duTerm').value.trim(), duAmt = T => parseInt(String(T.amt||'').replace(/\D/g, '')) || 0;
 const duEnsure = () => { const t = duTerm(); if(!t){ toast('기간을 먼저 적어 주세요 (예: 2027-1학기).'); $('duTerm').focus(); return null; } dues.cur = t; return dues.terms[t] = dues.terms[t] || {amt:'', paid:{}}; };
@@ -2824,12 +2863,69 @@ function renderDues(){
   $('duSum').innerHTML = t && roster.length ? `납부 <b>${n}</b> / ${roster.length}명${a ? ` · 모인 금액 <b>${(n*a).toLocaleString()}원</b> · 남은 금액 ${((roster.length-n)*a).toLocaleString()}원` : ' · 금액을 적으면 합계가 나와요'}` : '';
 }
 $('duTerm').oninput = () => { dues.cur = duTerm(); renderDues(); saveDues(); };
-$('duAmt').oninput = () => { const T = duEnsure(); if(!T) return; T.amt = $('duAmt').value.trim(); renderDues(); saveDues(); };
-$('duList').addEventListener('click', e => { const b = e.target.closest('[data-du]'); if(!b) return; const T = duEnsure(); if(!T) return; const id = b.dataset.du; if(T.paid[id]) delete T.paid[id]; else T.paid[id] = today(); renderDues(); saveDues(); });
-$('duAll').onclick = () => { const T = duEnsure(); if(!T) return; roster.forEach(p => { if(!T.paid[p.id]) T.paid[p.id] = today(); }); renderDues(); saveDues(); toast('전원 납부로 체크했어요.'); };
+$('duAmt').oninput = () => { const T = duEnsure(); if(!T) return; T.amt = $('duAmt').value.trim(); lgDueAmt(duTerm()); renderDues(); renderLedger(); saveDues(); };
+$('duList').addEventListener('click', e => { const b = e.target.closest('[data-du]'); if(!b) return; const T = duEnsure(); if(!T) return; const id = b.dataset.du; if(T.paid[id]) delete T.paid[id]; else T.paid[id] = today(); lgDueSync(duTerm(), id, !!T.paid[id]); renderDues(); renderLedger(); saveDues(); });
+$('duAll').onclick = () => { const T = duEnsure(); if(!T) return; roster.forEach(p => { if(!T.paid[p.id]){ T.paid[p.id] = today(); lgDueSync(duTerm(), p.id, true); } }); renderDues(); renderLedger(); saveDues(); toast('전원 납부로 체크했어요.'); };
 $('duCopy').onclick = () => { const t = duTerm(), T = dues.terms[t]; if(!t || !T){ toast('기간을 먼저 적어 주세요.'); return; } const un = roster.filter(p => !T.paid[p.id]).map(p => p.name);
   if(!un.length){ toast('모두 냈어요! 🎉'); return; } const a = duAmt(T);
   copyText(`[발바FS] ${t} 회비${a ? ' '+a.toLocaleString()+'원' : ''} 안내\n아직 확인이 안 된 분: ${un.join(', ')} (${un.length}명)\n입금 방법은 운영진 공지를 확인해 주세요. 이미 냈다면 운영진에게 알려 주세요!`, '미납자 공지를 복사했어요.'); };
+/* ---------- club ledger (가계부), linked to dues ---------- */
+const LG_CAT = {in:['회비','지원금','협찬','대회 상금','물품 판매','기타 수입'], out:['구장 대관','공·장비','유니폼','대회 참가비','음료·간식','회식','교통','상품·기념품','기타 지출']};
+let lgType = 'in';
+const won = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n)).toLocaleString() + '원';
+const lgList = () => (dues.ledger = Array.isArray(dues.ledger) ? dues.ledger : []);
+function lgDueSync(term, plId, paid){
+  const L = lgList(), src = `due:${term}:${plId}`, i = L.findIndex(e => e.src===src), T = dues.terms[term] || {}, a = duAmt(T);
+  if(paid && i < 0 && a) L.push({id:newId(), date:today(), type:'in', cat:'회비', amt:a, memo:`${(roster.find(p => p.id===plId)||{}).name || '부원'} · ${term} 회비`, src, by:(MEMBERS && MEMBERS[uid] ? MEMBERS[uid].name : '')});
+  if(!paid && i > -1) L.splice(i, 1);
+}
+function lgDueAmt(term){ const a = duAmt(dues.terms[term] || {}); lgList().forEach(e => { if(e.src && e.src.startsWith(`due:${term}:`)) e.amt = a; }); }
+function lgSetType(t){ lgType = t; $('lgIn').classList.toggle('on', t==='in'); $('lgOut').classList.toggle('on', t==='out'); $('lgOut').classList.toggle('opp', t==='out'); $('lgCat').innerHTML = LG_CAT[t].map(c => `<option>${c}</option>`).join(''); }
+$('lgIn').onclick = () => lgSetType('in'); $('lgOut').onclick = () => lgSetType('out');
+$('lgDate').value = today(); lgSetType('in');
+$('lgAdd').onclick = () => {
+  if(teamOn && db && ROLES && !can('dues')){ roleWarn('dues'); return; }
+  const amt = parseInt(String($('lgAmt').value).replace(/\D/g, '')) || 0; if(!amt){ toast('금액을 적어 주세요.'); $('lgAmt').focus(); return; }
+  lgList().push({id:newId(), date:$('lgDate').value || today(), type:lgType, cat:$('lgCat').value, amt, memo:$('lgMemo').value.trim(), by:(MEMBERS && MEMBERS[uid] ? MEMBERS[uid].name : '')});
+  $('lgAmt').value = ''; $('lgMemo').value = ''; $('lgAmt').focus(); saveDues(); renderLedger(); toast(`${lgType==='in' ? '수입' : '지출'} ${won(amt)}을 적었어요.`);
+};
+$('lgAmt').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); $('lgAdd').click(); } });
+$('lgMemo').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); $('lgAdd').click(); } });
+$('lgOpen').onchange = () => { dues.open = parseInt(String($('lgOpen').value).replace(/\D/g, '')) || 0; saveDues(); renderLedger(); };
+$('lgMonth').onchange = () => renderLedger();
+$('lgRows').addEventListener('click', e => { const b = e.target.closest('[data-lgdel]'); if(!b) return; if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = '삭제?'; return; } const L = lgList(), i = L.findIndex(x => x.id===b.dataset.lgdel); if(i > -1){ const x = L[i];
+  if(x.src && x.src.startsWith('due:')){ const [, term, pid] = x.src.split(':'); if(dues.terms[term]) delete dues.terms[term].paid[pid]; renderDues(); } L.splice(i, 1); saveDues(); renderLedger(); } });
+function lgMonths(){ return [...new Set(lgList().map(e => e.date.slice(0, 7)))].sort().reverse(); }
+function renderLedger(){
+  const box = $('lgBody'); if(!box) return;
+  if(teamOn && db && ROLES && !can('dues')){ box.hidden = true; $('lgLock').hidden = false; $('lgLock').textContent = '가계부는 ' + whoCan('dues') + ' 역할만 볼 수 있어요.'; return; }
+  box.hidden = false; $('lgLock').hidden = true;
+  const L = lgList().slice().sort((a,b) => b.date.localeCompare(a.date) || 0), open = +dues.open || 0;
+  if(document.activeElement!==$('lgOpen')) $('lgOpen').value = open ? open.toLocaleString() : '';
+  const keep = $('lgMonth').value, ms = lgMonths(); $('lgMonth').innerHTML = '<option value="">전체 기간</option>' + ms.map(m => `<option value="${m}">${m.replace('-', '년 ')}월</option>`).join(''); if(ms.includes(keep)) $('lgMonth').value = keep;
+  const M0 = $('lgMonth').value, rows = L.filter(e => !M0 || e.date.startsWith(M0));
+  const sum = (arr, t) => arr.filter(e => e.type===t).reduce((a,e) => a + e.amt, 0);
+  const bal = open + sum(L, 'in') - sum(L, 'out'), inM = sum(rows, 'in'), outM = sum(rows, 'out');
+  const T = dues.terms[duTerm()], unpaid = T ? roster.filter(p => !T.paid[p.id]).length * duAmt(T) : 0;
+  $('lgTiles').innerHTML = `<div><small>현재 잔액</small><b style="color:${bal < 0 ? 'var(--opp)' : 'inherit'}">${won(bal)}</b></div><div><small>${M0 ? M0.slice(5)+'월 ' : ''}수입</small><b style="color:#1f9d55">+${won(inM)}</b></div><div><small>${M0 ? M0.slice(5)+'월 ' : ''}지출</small><b style="color:var(--opp)">-${won(outM)}</b></div><div><small>들어올 회비</small><b>${won(unpaid)}</b></div>`;
+  const byCat = {}; rows.filter(e => e.type==='out').forEach(e => byCat[e.cat] = (byCat[e.cat]||0) + e.amt);
+  const mx = Math.max(1, ...Object.values(byCat));
+  $('lgCats').innerHTML = Object.keys(byCat).length ? '<b style="font-size:14px">지출 분류별</b>' + Object.entries(byCat).sort((a,b) => b[1]-a[1]).map(([c,v]) => `<div class="stat" style="grid-template-columns:86px minmax(0,1fr);margin:3px 0"><span>${esc(c)}</span><div class="bar o"><i style="width:${v/mx*100}%"></i><span>${won(v)}</span></div></div>`).join('') : '';
+  $('lgRows').innerHTML = rows.length ? rows.map(e => `<li><span class="lgd">${e.date.slice(5).replace('-', '/')}</span><span class="lgm"><b>${esc(e.cat)}</b>${e.memo ? ' · ' + esc(e.memo) : ''}${e.src ? ' <small class="muted">(회비 체크에서 자동)</small>' : ''}${e.by ? ` <span class="byl">${esc(e.by)}</span>` : ''}</span><b class="${e.type==='in' ? 'lgin' : 'lgout'}">${e.type==='in' ? '+' : '-'}${won(e.amt)}</b><button data-lgdel="${esc(e.id)}" aria-label="삭제" style="min-height:32px;padding:0 8px">✕</button></li>`).join('') : '<li class="muted" style="border:0">아직 기록이 없어요. 위에서 수입·지출을 적어 보세요. 회비 납부를 체크하면 자동으로 들어와요.</li>';
+}
+$('lgCsv').onclick = () => {
+  const L = lgList().slice().sort((a,b) => a.date.localeCompare(b.date)); let bal = +dues.open || 0;
+  const rows = [['날짜','구분','분류','금액','메모','잔액','적은 사람'], ['','이월','','','',bal,'']].concat(L.map(e => { bal += e.type==='in' ? e.amt : -e.amt; return [e.date, e.type==='in' ? '수입' : '지출', e.cat, e.amt, e.memo || '', bal, e.by || '']; }));
+  const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  save(`발바FS_가계부_${today()}.csv`, new Blob([csv], {type:'text/csv'}));
+};
+$('lgReport').onclick = () => {
+  const M0 = $('lgMonth').value, L = lgList(), rows = L.filter(e => !M0 || e.date.startsWith(M0)), open = +dues.open || 0;
+  const s = t => rows.filter(e => e.type===t).reduce((a,e) => a + e.amt, 0), bal = open + L.filter(e => e.type==='in').reduce((a,e) => a+e.amt, 0) - L.filter(e => e.type==='out').reduce((a,e) => a+e.amt, 0);
+  const cat = t => { const o = {}; rows.filter(e => e.type===t).forEach(e => o[e.cat] = (o[e.cat]||0) + e.amt); return Object.entries(o).sort((a,b) => b[1]-a[1]).map(([c,v]) => `  · ${c} ${won(v)}`).join('\n') || '  · 없음'; };
+  copyText(`[발바FS] ${M0 ? M0.replace('-', '년 ') + '월' : '전체'} 회비 결산\n\n수입 ${won(s('in'))}\n${cat('in')}\n\n지출 ${won(s('out'))}\n${cat('out')}\n\n현재 잔액 ${won(bal)}\n자세한 내역이 궁금하면 총무에게 물어봐 주세요!`, '결산 공지를 복사했어요.');
+};
+
 
 /* ---------- reports ---------- */
 async function gatherAll(){
@@ -2950,7 +3046,7 @@ const DEF_ROLES = {
   treas:{name:'총무', areas:['squad','dues','train']}, ana:{name:'경기분석', areas:['video','board','match']},
   coach:{name:'훈련담당', areas:['train','board']}, cupm:{name:'대회담당', areas:['cup','match']}, member:{name:'일반 부원', areas:[]}
 };
-const VIEW_AREA = {video:'video', board:'board', match:'match', cup:'cup', train:'train', squad:'squad'};
+const VIEW_AREA = {video:'video', board:'board', match:'match', cup:'cup', train:'train', squad:'squad', money:'dues'};
 var ROLES = null, MEMBERS = {}, rolesOn = false, roleWarnAt = 0;
 function areaOfId(id){ return id==='roster' ? 'squad' : id==='cup' ? 'cup' : id==='dues' ? 'dues' : /^p_/.test(id) ? 'board' : /^m_/.test(id) ? 'match' : /^(s_|plan_)/.test(id) ? 'train' : 'video'; }
 const areaName = a => (AREAS.find(x => x[0]===a) || [a, a])[1];
@@ -2966,7 +3062,7 @@ function watchRoles(){
   try{ db.collection('team_members').onSnapshot(q => { MEMBERS = {}; q.docs.forEach(d => { const v = d.data(); if(v && v.name) MEMBERS[d.id] = v; }); roleRefresh(); }, () => {}); }catch(e){}
   try{ db.doc('team_meta/settings').get().then(sn => { tmSettingsBy = sn.exists ? sn.data().by : null; roleRefresh(); }); }catch(e){}
 }
-function roleRefresh(){ renderRoles(); roBanners(); if(typeof renderDues==='function') renderDues(); }
+function roleRefresh(){ renderRoles(); roBanners(); if(typeof renderDues==='function') renderDues(); if(typeof renderLedger==='function') renderLedger(); }
 function roBanners(){
   Object.entries(VIEW_AREA).forEach(([v, a]) => {
     const sec = document.getElementById('view' + v[0].toUpperCase() + v.slice(1)); if(!sec) return;
