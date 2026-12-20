@@ -71,7 +71,7 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
     <button id="tabReport" role="tab" aria-selected="false">리포트</button>
     <button id="tabSquad" role="tab" aria-selected="false">선수단</button>
   </div>
-  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.20-3</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
+  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.20-4</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
 </div></header>
 
 <style>
@@ -156,6 +156,18 @@ body.present #stepNote{font-size:22px;font-weight:700;border:0;background:transp
 @media(max-width:700px){.sumgrid{grid-template-columns:minmax(0,1fr)}}
 #flow text{font:600 11px 'Noto Sans KR',sans-serif}
 #flow .dot{cursor:pointer}
+.qttap{position:absolute;inset:0;z-index:5;background:transparent;border:3px dashed rgba(255,210,63,.7);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.qttap[hidden]{display:none}
+.qtflash{font:900 34px 'Noto Sans KR',sans-serif;color:#ffd23f;text-shadow:0 2px 8px #000;opacity:0}
+.qtflash.go{animation:qtf .7s ease-out}
+@keyframes qtf{0%{opacity:1;transform:scale(1.2)}100%{opacity:0;transform:scale(1)}}
+.fixbox{margin-top:10px;padding:10px;border-radius:12px;border:2px solid #ffd23f;background:color-mix(in srgb,#ffd23f 10%,transparent)}
+.pendl{color:#b7791f}
+.byl{font-size:11px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--acc) 18%,transparent);margin-left:4px}
+.sndlist li{flex-wrap:wrap}
+.sndlist .sb{display:flex;gap:4px;flex-wrap:wrap}
+.sndlist .sb button{min-height:34px;padding:0 10px;font-size:13px}
+.sndlist li.done{opacity:.6}
 .aiout{margin-top:10px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);white-space:pre-wrap;font-size:15px;line-height:1.6}
 </style>
 <main>
@@ -164,6 +176,7 @@ body.present #stepNote{font-size:22px;font-weight:700;border:0;background:transp
     <div>
       <div class="stage" id="stage">
         <video id="vid" playsinline></video>
+        <button id="qtTap" class="qttap" hidden aria-label="지금 장면 표시"><span id="qtFlash" class="qtflash"></span></button>
         <canvas id="ink"></canvas>
         <div class="drop" id="drop">
           <div><img class="logoRef" alt=""><b>경기 영상을 불러오세요</b>
@@ -207,13 +220,32 @@ body.present #stepNote{font-size:22px;font-weight:700;border:0;background:transp
         </div>
         <p class="muted" style="margin:10px 0 0">단축키: 스페이스 재생/정지 · ← → 1초 · , . 1프레임 · 1~8 이벤트 태그 · Q 팀 전환. 그림은 재생하면 지워져요.</p>
       </div>
+      <div class="card vidonly" style="margin-top:16px">
+        <h2>경기 기록 → 영상 태그</h2>
+        <p class="muted" style="margin:0 0 8px">'경기 기록' 탭에서 경기 중에 찍은 골·반칙을 이 영상의 태그로 한 번에 옮겨요. 기준 장면 하나만 맞추면 나머지는 시간이 자동으로 계산돼요.</p>
+        <div class="row"><select id="mlSel" aria-label="경기 기록 고르기" style="flex:1;min-width:0"></select><button id="mlReload">새로고침</button></div>
+        <p id="mlInfo" class="muted" style="margin:6px 0"></p>
+        <div class="row"><select id="mlRef1" aria-label="기준 장면" style="flex:1;min-width:0"></select><button id="mlSet1">지금 영상이 이 장면</button></div>
+        <label class="row chk" style="margin-top:8px"><input id="mlH2" type="checkbox"> 후반은 따로 맞추기 (전·후반 사이에 촬영을 끊었을 때)</label>
+        <div class="row" id="mlH2Row" style="display:none;margin-top:6px"><select id="mlRef2" aria-label="후반 기준 장면" style="flex:1;min-width:0"></select><button id="mlSet2">지금 영상이 이 장면</button></div>
+        <p id="mlStatus" class="muted" style="margin:8px 0"></p>
+        <div class="row"><button id="mlGo" class="on" disabled>태그로 옮기기</button></div>
+      </div>
+      <div class="card vidonly noyt" style="margin-top:16px">
+        <h2>소리로 하이라이트 찾기</h2>
+        <p class="muted" style="margin:0 0 8px">함성과 휘슬처럼 소리가 갑자기 커진 순간을 찾아요. 영상은 이 기기 안에서만 분석해요.</p>
+        <div class="row"><button id="sndGo" class="on">소리로 찾기</button><select id="sndSens" aria-label="민감도"><option value="low">민감도 낮게</option><option value="mid" selected>민감도 보통</option><option value="high">민감도 높게</option></select><button id="sndAi" hidden>AI로 후보 확인</button></div>
+        <p id="sndSt" class="muted" style="margin:6px 0"></p>
+        <svg id="sndWave" viewBox="0 0 1000 60" preserveAspectRatio="none" style="width:100%;height:60px;display:block" role="img" aria-label="소리 크기와 후보 위치"></svg>
+        <ul id="sndList" class="plist sndlist"></ul>
+      </div>
       <div class="card vidonly noyt" id="aiCard" style="margin-top:16px" hidden>
         <h2>AI 장면 분석</h2>
         <div class="row"><input id="aiKit" type="text" placeholder="우리 팀 유니폼 (예: 형광 조끼)" style="flex:1" aria-label="우리 팀 유니폼 색"><input id="aiQ" type="text" placeholder="질문 (선택) 예: 왜 실점했어?" style="flex:2" aria-label="AI에게 질문"><button id="aiScene" class="on">이 장면 AI 분석</button></div>
         <p class="muted" style="margin:6px 0 0">지금 멈춘 화면(그린 그림 포함)을 Claude가 보고 분석해요. 사진 한 장만 보고 판단하니, 틀릴 수 있다는 점을 감안해 주세요.</p>
         <div id="aiOut" class="aiout" hidden></div>
         <h2 style="margin:16px 0 6px">자동 태그 후보 <span class="muted">베타</span></h2>
-        <div class="row"><select id="aiRange" aria-label="분석 범위"><option value="60">지금부터 1분</option><option value="120" selected>지금부터 2분</option><option value="300">지금부터 5분</option></select><select id="aiStep" aria-label="화면 간격"><option value="3">3초마다</option><option value="5" selected>5초마다</option></select><button id="aiAuto">후보 찾기</button></div>
+        <div class="row"><select id="aiRange" aria-label="분석 범위"><option value="60">지금부터 1분</option><option value="120" selected>지금부터 2분</option><option value="300">지금부터 5분</option><option value="all">영상 전체</option></select><select id="aiStep" aria-label="화면 간격"><option value="3">3초마다</option><option value="5" selected>5초마다</option><option value="10">10초마다</option><option value="15">15초마다</option></select><button id="aiAuto">후보 찾기</button><button id="aiStop" hidden>멈추기</button></div>
         <p id="aiAutoSt" class="muted" style="margin:6px 0 0">몇 초마다 화면을 뽑아 슈팅·골·세트피스 같은 장면 후보를 찾아요. 놓치거나 틀린 후보가 많을 수 있으니, 맞는 것만 추가하세요.</p>
         <ul id="aiCands" class="plist"></ul>
       </div>
@@ -293,6 +325,10 @@ body.present #stepNote{font-size:22px;font-weight:700;border:0;background:transp
         <h2>장면 태그</h2>
         <div class="team"><button id="tUs" class="on">우리 팀</button><button id="tOpp" class="opp">상대 팀</button></div>
         <div class="evs" id="evBtns"></div>
+        <div class="row" style="margin-top:10px"><button id="qtOn" style="flex:1">⚡ 빠른 태그 모드</button></div>
+        <div class="row" id="qtRateRow" style="display:none;margin-top:6px"><span class="muted">배속</span><select id="qtRate" aria-label="빠른 태그 배속"><option value="1.5">1.5배</option><option value="2" selected>2배</option><option value="3">3배</option></select><span class="muted" style="font-size:13px">화면 톡 / T 키 = 장면 표시</span></div>
+        <div id="fixBox" class="fixbox" hidden><div class="row" style="justify-content:space-between"><b id="fixCnt"></b><button id="fixGo" class="on">정리 시작</button></div>
+          <div id="fixPanel" hidden><p id="fixNow" class="muted" style="margin:6px 0"></p><p class="muted" style="margin:0 0 6px;font-size:13px">팀·선수·위치를 고른 뒤 종류를 누르면 다음 장면으로 넘어가요.</p><div class="evs" id="fixTypes"></div><div class="row" style="margin-top:6px"><button id="fixAgain">다시 보기</button><button id="fixEnd">그만</button></div></div></div>
         <div id="voiceRow" class="row" style="display:none;margin-top:10px"><button id="voice" style="flex:1">음성 태그 켜기</button></div>
         <p id="voiceTxt" class="muted" style="display:none;margin:6px 0 0"></p>
         <div id="plPick" class="pick" aria-label="선수 선택"></div>
@@ -858,7 +894,7 @@ function openFile(f){
   if(!f || !f.type.startsWith('video')) { toast('영상 파일을 골라 주세요.'); return; }
   exitPlayer();
   if(vid.src) URL.revokeObjectURL(vid.src);
-  exitYT(true); vid.src = URL.createObjectURL(f); curName = f.name;
+  exitYT(true); vid.src = URL.createObjectURL(f); curName = f.name; curFile = f;
   let h = 0; for(const ch of f.name+f.size) h = (h*31 + ch.charCodeAt(0)) >>> 0;
   curKey = 'a_'+h.toString(36);
   $('drop').style.display = 'none'; strokes = []; drawInk();
@@ -1050,14 +1086,16 @@ function tag(i, at){
   if(!vid.src && !yt){ toast('영상을 불러온 뒤 태그할 수 있어요.'); return; }
   at = at ?? curT();
   events.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5), t:+(at ?? vid.currentTime).toFixed(2), team, type:EVENTS[i], note:$('note').value.trim(), pl: team==='us' ? pick : '', ...(pend ? {loc:pend} : {})});
-  { const ev0 = events[events.length-1]; if(ev0.type==='슈팅' || ev0.type==='골'){ if(pendGm){ ev0.gm = pendGm; pendGm = null; } else { askGm = {id:ev0.id, until:Date.now()+10000}; clearTimeout(askGmT); askGmT = setTimeout(() => { askGm = null; drawGm(); }, 10000); } } drawGm(); }
+  { const ev0 = events[events.length-1]; stampBy(ev0); if(ev0.type==='슈팅' || ev0.type==='골'){ if(pendGm){ ev0.gm = pendGm; pendGm = null; } else { askGm = {id:ev0.id, until:Date.now()+10000}; clearTimeout(askGmT); askGmT = setTimeout(() => { askGm = null; drawGm(); }, 10000); } } drawGm(); }
   if(!pend){ askLoc = {id:events[events.length-1].id, until:Date.now()+6000}; clearTimeout(askT); askT = setTimeout(() => { askLoc = null; drawMini(); }, 6000); } else askLoc = null;
   pend = null; drawMini();
   events.sort((a,b) => a.t-b.t); $('note').value = '';
   toast(`${fmt(at ?? vid.currentTime)} ${team==='us'?(pick?plName(pick):'우리'):'상대'} · ${EVENTS[i]} 태그`); pick = ''; renderPick(); changed();
 }
-function changed(){ renderEvents(); clearTimeout(saveT); saveT = setTimeout(() => { if(!curKey) return; store(curKey, {kind:'analysis', name:curName, events, opp:$('vOpp').value.trim(), half:curHalf, at:Date.now()}); indexLS('analysis', curKey, true); }, 800); }
-async function loadEvents(){ const v = await load(curKey); events = v && Array.isArray(v.events) ? v.events : []; $('vOpp').value = (v && v.opp) || ''; curHalf = v && typeof v.half==='number' ? v.half : null; updHalf(); trash = []; renderEvents(); if(events.length) toast('이 영상의 태그 '+events.length+'개를 불러왔어요.'); }
+function changed(){ renderEvents(); clearTimeout(saveT); saveT = setTimeout(async () => { if(!curKey) return; const key = curKey;
+  if(teamOn && db){ try{ const r = await load(key); if(key!==curKey) return; if(r && Array.isArray(r.events)){ const m = mergeEvents(r); if(m.length!==events.length || m.some((e,i) => e.id!==events[i].id)){ events = m; renderEvents(); } } }catch(e){} }
+  store(key, {kind:'analysis', name:curName, events, del:[...delIds].slice(-500), opp:$('vOpp').value.trim(), half:curHalf, at:Date.now()}); indexLS('analysis', key, true); }, 800); }
+async function loadEvents(){ const v = await load(curKey); events = v && Array.isArray(v.events) ? v.events : []; delIds = new Set(v && Array.isArray(v.del) ? v.del : []); if(typeof sndRes!=='undefined'){ sndRes = null; renderSnd(); } $('vOpp').value = (v && v.opp) || ''; curHalf = v && typeof v.half==='number' ? v.half : null; updHalf(); trash = []; renderEvents(); if(events.length) toast('이 영상의 태그 '+events.length+'개를 불러왔어요.'); }
 /* match flow: 5-minute momentum bars + every tag on a timeline (us above, opponents below) */
 const W8 = {'골':3, '슈팅':2, '키패스':1.5, '세트피스':1, '하이라이트':1, '볼 탈취':1};
 function renderFlow(){
@@ -1205,9 +1243,9 @@ function renderEvents(){
   $('fPl').innerHTML = '<option value="">모든 선수</option>' + roster.map(p => `<option value="${esc(p.id)}">${esc(plName(p.id))}</option>`).join('');
   $('fPl').value = roster.some(p => p.id===keep) ? keep : '';
   const rows = filtered(), nowId = reel ? reel.list[reel.i].id : '';
-  $('list').innerHTML = rows.map(e => `<li class="${e.id===nowId?'now':''}">${yt ? `<a class="t" href="${ytLink(e.t - +$('pre').value)}" target="_blank" rel="noopener" title="유튜브에서 이 장면 열기">${fmt(e.t)}</a>` : `<button class="t" data-go="${e.t}">${fmt(e.t)}</button>`}<div><span class="who ${e.team==='opp'?'opp':''}"></span>${esc(e.type)}${e.pl&&plName(e.pl)?' · '+esc(plName(e.pl)):''}${e.note?`<small>${esc(e.note)}</small>`:''}</div><button class="tb vidonly noyt" data-clip="${esc(e.id)}" title="이 장면을 영상 파일로 저장">클립</button><button class="tb" data-tb="${esc(e.id)}" title="이 장면을 작전판에서 다시 짜기">작전판</button><button class="x" data-del="${esc(e.id)}" aria-label="삭제">✕</button></li>`).join('');
+  $('list').innerHTML = rows.map(e => `<li class="${e.id===nowId?'now':''}">${yt ? `<a class="t" href="${ytLink(e.t - +$('pre').value)}" target="_blank" rel="noopener" title="유튜브에서 이 장면 열기">${fmt(e.t)}</a>` : `<button class="t" data-go="${e.t}">${fmt(e.t)}</button>`}<div><span class="who ${e.team==='opp'?'opp':''}"></span>${e.type===PENDING ? '<b class="pendl">정리 필요</b>' : esc(e.type)}${e.pl&&plName(e.pl)?' · '+esc(plName(e.pl)):''}${e.by?` <span class="byl">${esc(e.by)}</span>`:''}${e.note?`<small>${esc(e.note)}</small>`:''}</div><button class="tb vidonly noyt" data-clip="${esc(e.id)}" title="이 장면을 영상 파일로 저장">클립</button><button class="tb" data-tb="${esc(e.id)}" title="이 장면을 작전판에서 다시 짜기">작전판</button><button class="x" data-del="${esc(e.id)}" aria-label="삭제">✕</button></li>`).join('');
   $('empty').style.display = events.length ? 'none' : ''; $('cnt').textContent = events.length ? events.length+'개' : '';
-  renderMarks(); renderStats(); renderMap(); renderFlow();
+  renderMarks(); renderStats(); renderMap(); renderFlow(); renderFix();
 }
 $('filter').onchange = $('fType').onchange = $('fPl').onchange = renderEvents;
 /* highlight reel: play each listed scene in turn */
@@ -1236,9 +1274,9 @@ $('list').onclick = e => {
   if(tb){ const ev = events.find(x => x.id===tb.dataset.tb); if(ev) toBoard(ev); return; }
   const cl = e.target.closest('[data-clip]'); if(cl){ const ev = events.find(x => x.id===cl.dataset.clip); if(ev) saveClip(ev); return; }
   if(g){ if(reel) stopReel(); vid.currentTime = Math.max(0, +g.dataset.go - +$('pre').value); vid.play(); }
-  if(d){ const i = events.findIndex(x => x.id===d.dataset.del); if(i>-1){ trash.push(events.splice(i,1)[0]); changed(); } }
+  if(d){ const i = events.findIndex(x => x.id===d.dataset.del); if(i>-1){ const gone = events.splice(i,1)[0]; trash.push(gone); markDel(gone.id); changed(); } }
 };
-$('evUndo').onclick = () => { const e = trash.pop(); if(!e){ toast('되돌릴 삭제가 없어요.'); return; } events.push(e); events.sort((a,b) => a.t-b.t); changed(); };
+$('evUndo').onclick = () => { const e = trash.pop(); if(!e){ toast('되돌릴 삭제가 없어요.'); return; } delIds.delete(e.id); events.push(e); events.sort((a,b) => a.t-b.t); changed(); };
 function renderMarks(){ const D = vid.duration; $('marks').innerHTML = D ? events.map(e => `<i class="${e.team==='opp'?'opp':''}" style="left:${e.t/D*100}%"></i>`).join('') : ''; }
 function renderStats(){
   const c = {}; EVENTS.forEach(n => c[n] = {us:0,opp:0}); events.forEach(e => c[e.type] && c[e.type][e.team]++);
@@ -1939,7 +1977,7 @@ $('mReset').onclick = () => { M.base = 0; M.running = false; M.lastE = 0; mDraft
 $('mNext').onclick = () => { if(M.half===2){ toast('이미 후반이에요.'); return; } M.half = 2; M.base = 0; M.running = false; M.lastE = 0; M.fouls = {us:0,opp:0}; M.to = {us:false,opp:false}; mDraft(); mRender(); toast('후반 시작 준비 완료. 누적 반칙과 타임아웃이 새로 시작돼요.'); };
 $('mLen').onchange = e => { M.len = +e.target.value*60; mDraft(); mRender(); };
 $('mUs').oninput = $('mOpp').oninput = () => { mRender(); mDraft(); };
-function mAdd(side, kind, label, pl){ M.log.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,4), half:M.half, clock:fmt(elapsed()), side, kind, label, pl:pl||''}); }
+function mAdd(side, kind, label, pl){ M.log.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,4), at:Date.now(), half:M.half, clock:fmt(elapsed()), side, kind, label, pl:pl||''}); }
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
   const side = b.dataset.side, k = b.dataset.m;
   if(k==='goal'){ if(side==='us' && roster.length){ pendGoal = true; $('scorer').style.display = 'block';
@@ -2315,16 +2353,18 @@ ${reportData()}`;
   aiBusy = false; $('aiRep').disabled = false;
 };
 $('aiRepCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('aiRepOut').textContent); toast('리포트를 복사했어요.'); }catch(e){ toast('복사가 막혀 있어요. 글을 길게 눌러 복사하세요.'); } };
-let aiCands = [];
+let aiCands = [], aiAbort = false;
+$('aiStop').onclick = () => { aiAbort = true; toast('지금까지 찾은 후보만 남기고 멈출게요.'); };
 const seekTo = t => new Promise(r => { vid.addEventListener('seeked', r, {once:true}); vid.currentTime = t; });
 $('aiAuto').onclick = async () => {
   if(!sampleFn || aiBusy) return; if(!vid.videoWidth){ toast('먼저 영상을 불러와 주세요.'); return; }
   aiBusy = true; vid.pause(); $('aiAuto').disabled = true;
-  const start = vid.currentTime, end = Math.min(vid.duration, start + +$('aiRange').value), step = +$('aiStep').value, ts = [];
-  for(let t = start; t <= end && ts.length < 60; t += step) ts.push(+t.toFixed(1));
+  const all = $('aiRange').value==='all', start = all ? 0 : vid.currentTime, end = all ? vid.duration : Math.min(vid.duration, start + +$('aiRange').value), step = +$('aiStep').value, ts = [];
+  for(let t = start; t <= end && ts.length < (all ? 400 : 60); t += step) ts.push(+t.toFixed(1));
+  aiAbort = false; $('aiStop').hidden = false;
   const kit = $('aiKit').value.trim(); aiCands = []; renderCands();
   try{
-    for(let i = 0; i < ts.length; i += 4){
+    for(let i = 0; i < ts.length && !aiAbort; i += 4){
       const grp = ts.slice(i, i+4), imgs = [];
       for(const t of grp){ await seekTo(t); imgs.push(await frameBlob(640, false)); }
       $('aiAutoSt').textContent = `화면 분석 중 ${Math.min(i+4, ts.length)} / ${ts.length}장…`;
@@ -2335,7 +2375,7 @@ $('aiAuto').onclick = async () => {
     }
     $('aiAutoSt').textContent = aiCands.length ? `후보 ${aiCands.length}개를 찾았어요. 시간을 눌러 확인하고 맞으면 추가하세요.` : '확실한 장면을 찾지 못했어요. 범위를 바꿔 보세요.';
   }catch(e){ $('aiAutoSt').textContent = aiErr(e); }
-  await seekTo(start); aiBusy = false; $('aiAuto').disabled = false;
+  await seekTo(all ? 0 : start); aiBusy = false; $('aiAuto').disabled = false; $('aiStop').hidden = true;
 };
 function renderCands(){
   $('aiCands').innerHTML = aiCands.map((c,i) => `<li><button data-cgo="${c.t}" style="min-height:36px">${fmt(c.t)}</button><span>${esc(c.type)} <small class="muted">${c.team==='us'?'우리':c.team==='opp'?'상대':'팀 모름'} · ${esc(c.why)}</small></span><button data-cadd="${i}" class="on">추가</button><button data-cskip="${i}">무시</button></li>`).join('');
@@ -2916,6 +2956,7 @@ function teamRefresh(){
   renderPlays(); renderPast();
   if(!(typing && $('viewCup').contains(act))) loadCup();
   if(view==='report') renderReport();
+  if(curKey) pullRemoteTags();
 }
 function teamSwitched(){
   saveStateText(); renderTeamMode(); subTeamData();
@@ -3000,12 +3041,187 @@ $('txFile').onchange = async e => {
   }catch(err){ toast('파일을 읽지 못했어요. 발바FS에서 보낸 팀 데이터(또는 백업) 파일인지 확인해 주세요.'); }
 };
 
+/* ---------- faster analysis: quick tag, match-log import, sound highlights, team merge ---------- */
+var PENDING = '정리 필요';
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function stampBy(ev){ try{ if(teamOn && db && MEMBERS[uid]) ev.by = MEMBERS[uid].name; }catch(e){} return ev; }
+
+/* 1) quick tag: tap while watching fast, sort out later */
+var qtOn = false;
+function qtSet(on){
+  qtOn = on; $('qtTap').hidden = !on; $('qtOn').classList.toggle('on', on); $('qtOn').textContent = on ? '⚡ 빠른 태그 끄기' : '⚡ 빠른 태그 모드';
+  $('qtRateRow').style.display = on ? '' : 'none';
+  if(on){ vid.playbackRate = +$('qtRate').value; $('rate').value = $('qtRate').value; toast('화면을 톡 치거나 T 키를 누르면 장면이 표시돼요. 종류는 나중에 정리해요.'); }
+  else { vid.playbackRate = 1; $('rate').value = '1'; }
+}
+$('qtOn').onclick = () => { if(!vid.src && !yt){ toast('영상을 먼저 불러와 주세요.'); return; } qtSet(!qtOn); };
+$('qtRate').onchange = () => { vid.playbackRate = +$('qtRate').value; $('rate').value = $('qtRate').value; };
+function quickTag(){
+  if(!vid.src && !yt) return; const t = +curT().toFixed(2);
+  events.push(stampBy({id:newId(), t, team, type:PENDING, note:'', pl:''})); events.sort((a,b) => a.t-b.t); changed();
+  const f = $('qtFlash'); f.textContent = '✓ ' + fmt(t); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+$('qtTap').addEventListener('click', e => { e.preventDefault(); quickTag(); });
+document.addEventListener('keydown', e => { if(view!=='video' || e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey) return; if(e.key==='t' || e.key==='T'){ e.preventDefault(); quickTag(); } });
+/* sorting out pending marks one by one */
+var fixI = -1;
+const pendings = () => events.filter(e => e.type===PENDING);
+function renderFix(){
+  const n = pendings().length; $('fixBox').hidden = !n && fixI < 0;
+  $('fixCnt').textContent = n ? `정리할 장면 ${n}개` : '정리할 장면이 없어요';
+  const p = $('fixPanel'); if(fixI < 0 || !n){ p.hidden = true; $('fixGo').hidden = !n; return; }
+  $('fixGo').hidden = true; p.hidden = false; const ev = pendings()[Math.min(fixI, n-1)];
+  $('fixNow').textContent = `${fmt(ev.t)} 장면 · 남은 ${n}개`;
+  $('fixTypes').innerHTML = EVENTS.map((t,i) => `<button data-fx="${i}">${t}</button>`).join('') + `<button data-fxdel>지우기</button>`;
+}
+function fixShow(){ const ev = pendings()[Math.min(fixI, pendings().length-1)]; if(!ev) return; if(!yt){ vid.currentTime = Math.max(0, ev.t - 4); vid.play().catch(() => {}); fixStopAt = ev.t + 2; } renderFix(); }
+var fixStopAt = 0; onMedia('timeupdate', () => { if(fixStopAt && vid.currentTime >= fixStopAt){ fixStopAt = 0; vid.pause(); } });
+$('fixGo').onclick = () => { if(qtOn) qtSet(false); fixI = 0; fixShow(); };
+$('fixAgain').onclick = fixShow;
+$('fixEnd').onclick = () => { fixI = -1; fixStopAt = 0; renderFix(); };
+$('fixTypes').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return; const ev = pendings()[Math.min(fixI, pendings().length-1)]; if(!ev) return;
+  if(b.dataset.fxdel!=null){ trash.push(events.splice(events.indexOf(ev), 1)[0]); markDel(ev.id); }
+  else { ev.type = EVENTS[+b.dataset.fx]; ev.team = team; ev.pl = team==='us' ? pick : ''; if(pend){ ev.loc = pend; pend = null; drawMini(); } pick = ''; renderPick(); }
+  changed(); if(pendings().length) fixShow(); else { fixI = -1; renderFix(); toast('정리를 다 했어요! 👏'); }
+};
+
+/* 2) match log → video tags */
+var mlRefs = {1:null, 2:null}, mlCur = null;
+const wallOf = e => { if(e.at) return e.at; const v = parseInt(String(e.id||'').slice(0, -2), 36); return v > 1.5e12 && v < 4e12 ? v : null; };
+const secOf = c => { const [m, s] = String(c||'0:0').split(':').map(Number); return (m||0)*60 + (s||0); };
+const ML_MAP = {goal:'골', foul:'파울'};
+async function mlLoad(){
+  const ms = (await listKind('match')).sort((a,b) => (b.at||0) - (a.at||0)), list = [...ms];
+  if(typeof M!=='undefined' && M && M.log && M.log.length) list.unshift({id:'__draft', us:$('mUs').value, opp:$('mOpp').value, log:M.log, day:'진행 중'});
+  const keep = $('mlSel').value;
+  $('mlSel').innerHTML = list.length ? list.map(m => `<option value="${esc(m.id)}">${esc((m.day||'') + ' ' + (m.us||'우리') + ' vs ' + (m.opp||'상대'))} · 기록 ${(m.log||[]).length}개</option>`).join('') : '<option value="">저장된 경기 기록이 없어요</option>';
+  if(list.some(m => m.id===keep)) $('mlSel').value = keep;
+  mlList = list; mlPick();
+}
+var mlList = [];
+function mlPick(){
+  mlCur = mlList.find(m => m.id===$('mlSel').value) || null; mlRefs = {1:null, 2:null};
+  const usable = mlCur ? (mlCur.log||[]).filter(e => ML_MAP[e.kind]) : [];
+  const opt = h => usable.filter(e => !h || e.half===h).map(e => `<option value="${esc(e.id)}">${e.half===2?'후반':'전반'} ${esc(e.clock)} · ${e.side==='us'?'우리':'상대'} ${esc(ML_MAP[e.kind])}${e.pl&&plName(e.pl)?' '+esc(plName(e.pl)):''}</option>`).join('');
+  $('mlRef1').innerHTML = opt(0) || '<option value="">맞출 기록이 없어요</option>'; $('mlRef2').innerHTML = opt(2) || '<option value="">후반 기록이 없어요</option>';
+  $('mlInfo').textContent = mlCur ? `옮길 수 있는 기록 ${usable.length}개 (골 ${usable.filter(e => e.kind==='goal').length} · 반칙 ${usable.filter(e => e.kind==='foul').length})` : '경기 기록 탭에서 기록한 경기를 저장하면 여기서 고를 수 있어요.';
+  mlSt();
+}
+function mlSt(){ $('mlStatus').textContent = mlRefs[1] ? `기준 ${fmt(mlRefs[1].vt)}에 맞췄어요${mlRefs[2] ? ` · 후반 기준 ${fmt(mlRefs[2].vt)}` : ''}. '태그로 옮기기'를 누르세요.` : '기준 장면을 골라, 영상을 그 장면에 맞춘 뒤 버튼을 누르세요.'; $('mlGo').disabled = !mlRefs[1]; }
+$('mlSel').onchange = mlPick;
+$('mlH2').onchange = () => { $('mlH2Row').style.display = $('mlH2').checked ? '' : 'none'; if(!$('mlH2').checked){ mlRefs[2] = null; mlSt(); } };
+function mlSetRef(n){ if(!vid.src && !yt){ toast('영상을 먼저 불러와 주세요.'); return; } const id = $(n===1 ? 'mlRef1' : 'mlRef2').value, e = mlCur && mlCur.log.find(x => x.id===id); if(!e){ toast('기준 장면을 골라 주세요.'); return; } mlRefs[n] = {e, vt:+curT().toFixed(2)}; mlSt(); }
+$('mlSet1').onclick = () => mlSetRef(1); $('mlSet2').onclick = () => mlSetRef(2);
+$('mlGo').onclick = () => {
+  if(!mlCur || !mlRefs[1]) return; let add = 0, skip = 0;
+  const have = new Set(events.map(e => e.src).filter(Boolean));
+  for(const e of (mlCur.log||[])){
+    const type = ML_MAP[e.kind]; if(!type){ continue; } if(have.has('m:'+e.id)){ skip++; continue; }
+    const ref = (e.half===2 && mlRefs[2]) ? mlRefs[2] : mlRefs[1], w = wallOf(e), rw = wallOf(ref.e);
+    let t = (w && rw) ? ref.vt + (w - rw)/1000 : (e.half===ref.e.half ? ref.vt + secOf(e.clock) - secOf(ref.e.clock) : null);
+    if(t==null || t < 0 || (vid.duration && t > vid.duration + 5)){ skip++; continue; }
+    events.push(stampBy({id:newId(), t:+t.toFixed(2), team:e.side==='opp' ? 'opp' : 'us', type, note:'경기 기록에서', pl:e.side==='us' ? (e.pl||'') : '', src:'m:'+e.id})); add++;
+  }
+  events.sort((a,b) => a.t-b.t); if(!$('vOpp').value.trim() && mlCur.opp) $('vOpp').value = mlCur.opp; changed();
+  toast(`경기 기록 ${add}개를 태그로 옮겼어요.${skip ? ` (${skip}개는 이미 있거나 영상 밖이라 건너뛰었어요)` : ''} 목록에서 시간을 눌러 맞는지 확인해 보세요.`);
+};
+
+/* 3) sound highlights: crowd noise and whistles, decoded on this device */
+var curFile = null, sndRes = null;
+async function analyzeSound(file, sens){
+  const buf = await file.arrayBuffer(), ctx = new OfflineAudioContext(1, 1, 8000), ab = await ctx.decodeAudioData(buf);
+  const sr = ab.sampleRate, a = ab.getChannelData(0), b = ab.numberOfChannels > 1 ? ab.getChannelData(1) : null, N = a.length, hop = Math.round(sr*0.25);
+  /* whistle band (2.6–3.9 kHz) through the browser's own filter */
+  const oc = new OfflineAudioContext(1, N, sr), src = oc.createBufferSource(), bp = oc.createBiquadFilter(); src.buffer = ab; bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 2.2; src.connect(bp).connect(oc.destination); src.start();
+  const f = (await oc.startRendering()).getChannelData(0);
+  const W = Math.floor(N/hop), db = new Float32Array(W), wh = new Float32Array(W);
+  for(let w = 0; w < W; w++){
+    let e = 0, eb = 0; for(let i = w*hop, end = i + hop; i < end; i++){ const v = b ? (a[i] + b[i])/2 : a[i]; e += v*v; eb += f[i]*f[i]; }
+    db[w] = 10*Math.log10(e/hop + 1e-10); wh[w] = e > 1e-7 ? eb/e : 0;
+  }
+  /* rolling median baseline over ±30 s */
+  const R = 120, base = new Float32Array(W);
+  for(let w = 0; w < W; w += 4){ const s = Array.from(db.subarray(Math.max(0, w-R), Math.min(W, w+R))).sort((p,q) => p-q); const m = s[Math.floor(s.length/2)]; for(let j = w; j < Math.min(W, w+4); j++) base[j] = m; }
+  const thr = sens==='high' ? 5 : sens==='low' ? 10 : 7, cands = [];
+  for(let w = 0; w < W; ){
+    if(db[w] - base[w] > thr){ let j = w, sum = 0; while(j < W && db[j] - base[j] > thr - 2){ sum += db[j] - base[j]; j++; }
+      if(j - w >= 4) cands.push({t:Math.max(0, w*0.25 - 1), kind:'cheer', score:sum/4, dur:(j-w)*0.25}); w = j; }
+    else w++;
+  }
+  for(let w = 0; w < W; ){
+    if(wh[w] > 0.5 && db[w] - base[w] > 2){ let j = w; while(j < W && wh[j] > 0.35) j++; if(j - w >= 1 && j - w <= 12) cands.push({t:w*0.25, kind:'whistle', score:6 + (j-w), dur:(j-w)*0.25}); w = j + 1; }
+    else w++;
+  }
+  cands.sort((p,q) => p.t-q.t);
+  const merged = []; for(const c of cands){ const l = merged[merged.length-1]; if(l && c.t - l.t < 6){ if(c.score > l.score){ l.kind = c.kind==='cheer' || l.kind==='cheer' ? (c.score >= l.score ? c.kind : l.kind) : c.kind; } l.score = Math.max(l.score, c.score); l.both = l.both || l.kind!==c.kind; } else merged.push({...c}); }
+  const top = merged.sort((p,q) => q.score-p.score).slice(0, 40).sort((p,q) => p.t-q.t);
+  const sec = Math.ceil(W/4), line = new Float32Array(sec); for(let s0 = 0; s0 < sec; s0++){ let m = -99; for(let j = s0*4; j < Math.min(W, s0*4+4); j++) m = Math.max(m, db[j] - base[j]); line[s0] = m; }
+  return {dur:W*0.25, line, cands:top};
+}
+$('sndGo').onclick = async () => {
+  if(!curFile){ toast('영상 파일을 먼저 불러와 주세요. (유튜브는 소리 분석을 할 수 없어요)'); return; }
+  if(curFile.size > 1.6e9){ toast('파일이 1.6GB보다 커서 소리 분석이 어려워요. 전반·후반으로 잘라서 열어 주세요.'); return; }
+  $('sndGo').disabled = true; $('sndSt').textContent = '영상의 소리를 듣고 있어요… (경기 하나에 10~40초쯤 걸려요)';
+  try{ sndRes = await analyzeSound(curFile, $('sndSens').value); sndRes.cands.forEach(c => c.state = '');
+    $('sndSt').textContent = sndRes.cands.length ? `소리가 커진 순간 ${sndRes.cands.length}곳을 찾았어요. 시간을 눌러 보고 맞는 종류를 누르세요. (팀은 '장면 태그'에서 고른 팀으로 들어가요)` : '뚜렷하게 소리가 커진 순간을 찾지 못했어요. 민감도를 높여 보세요.';
+    if(sampleFn && sndRes.cands.length) $('sndAi').hidden = false; renderSnd(); }
+  catch(e){ $('sndSt').textContent = '이 영상의 소리를 읽지 못했어요. 소리가 없는 영상이거나 브라우저가 지원하지 않는 형식일 수 있어요.'; }
+  $('sndGo').disabled = false;
+};
+const SND_LAB = {cheer:'📣 함성', whistle:'🔔 휘슬'};
+function renderSnd(){
+  if(!sndRes){ $('sndWave').innerHTML = ''; $('sndList').innerHTML = ''; return; }
+  const {dur, line, cands} = sndRes, Wd = 1000, H = 60, X = t => t/dur*Wd;
+  let p = ''; line.forEach((v, i) => { const y = H - Math.max(0, Math.min(1, (v+2)/18))*(H-6); p += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + y.toFixed(1); });
+  $('sndWave').innerHTML = `<rect width="${Wd}" height="${H}" rx="8" fill="#1b2233"/><path d="${p}" fill="none" stroke="#8fb0ff" stroke-width="1.2"/>` + cands.map((c,i) => `<g data-sgo="${c.t}" style="cursor:pointer"><rect x="${X(c.t)-4}" y="0" width="8" height="${H}" fill="${c.state==='skip' ? '#555' : c.state==='done' ? '#1f9d55' : c.kind==='whistle' ? '#ffd23f' : '#ff6b5b'}" opacity=".8"/><title>${fmt(c.t)} ${SND_LAB[c.kind]}</title></g>`).join('');
+  $('sndList').innerHTML = cands.map((c,i) => c.state==='skip' ? '' : `<li class="${c.state==='done'?'done':''}"><button class="t" data-sgo="${c.t}">${fmt(c.t)}</button><span>${SND_LAB[c.kind]}${c.both ? ' + 휘슬' : ''} <small class="muted">${c.score >= 12 ? '아주 큼' : c.score >= 8 ? '큼' : '보통'}${c.ai ? ' · AI: ' + esc(c.ai) : ''}</small></span>${c.state==='done' ? '<span class="muted">추가됨</span>' : `<span class="sb">${(c.kind==='whistle' ? ['파울','세트피스','골'] : ['골','슈팅','세트피스']).map(ty => `<button data-sty="${ty}" data-si="${i}" class="${c.aiType===ty?'on':''}">${ty}</button>`).join('')}<button data-sty="하이라이트" data-si="${i}">기타</button><button data-sskip="${i}">무시</button></span>`}</li>`).join('');
+}
+const sndClick = e => {
+  const g = e.target.closest('[data-sgo]'), t = e.target.closest('[data-sty]'), k = e.target.closest('[data-sskip]');
+  if(g){ vid.currentTime = Math.max(0, +g.dataset.sgo - 5); vid.play().catch(() => {}); }
+  if(t){ const c = sndRes.cands[+t.dataset.si]; tag(EVENTS.indexOf(t.dataset.sty), c.t); c.state = 'done'; renderSnd(); }
+  if(k){ sndRes.cands[+k.dataset.sskip].state = 'skip'; renderSnd(); }
+};
+$('sndList').addEventListener('click', sndClick); $('sndWave').addEventListener('click', sndClick);
+$('sndAi').onclick = async () => {
+  if(!sampleFn || !sndRes || aiBusy) return; aiBusy = true; $('sndAi').disabled = true; vid.pause(); const keep = vid.currentTime, kit = $('aiKit').value.trim();
+  const todo = sndRes.cands.filter(c => !c.state && !c.ai);
+  try{
+    for(let i = 0; i < todo.length; i++){ const c = todo[i], imgs = [];
+      for(const dt of [-4, -2, 0]){ await seekTo(Math.max(0, c.t + dt)); imgs.push(await frameBlob(640, false)); }
+      $('sndSt').textContent = `AI가 후보를 확인하는 중 ${i+1} / ${todo.length}…`;
+      const r = await sampleFn.json(`풋살 경기 영상에서 소리가 갑자기 커진 순간 직전 4초를 2초 간격으로 뽑은 화면 3장이야. 우리 팀: ${kit || '알 수 없음'}.
+무슨 장면인지 JSON으로만 답해: {"type": "골" | "슈팅" | "세트피스" | "파울" | "없음", "team": "us" | "opp" | "?", "why": "근거 한 줄(한국어)"}. 화면만으로 확실하지 않으면 "없음".`, {images:imgs, modelTier:'default'});
+      if(r && r.type){ c.aiType = EVENTS.includes(r.type) ? r.type : ''; c.ai = `${r.type}${r.team==='us' ? ' (우리)' : r.team==='opp' ? ' (상대)' : ''} — ${String(r.why||'').slice(0, 60)}`; }
+      renderSnd();
+    }
+    $('sndSt').textContent = 'AI 확인을 마쳤어요. AI가 고른 종류는 파란 버튼으로 표시돼요. 화면으로 한 번 더 보고 추가하세요.';
+  }catch(e){ $('sndSt').textContent = aiErr(e); }
+  await seekTo(keep); aiBusy = false; $('sndAi').disabled = false;
+};
+
+/* 4) several people tagging the same video: merge instead of overwrite */
+var delIds = new Set();
+function markDel(id){ delIds.add(id); }
+function mergeEvents(remote){
+  const del = new Set([...(remote && remote.del || []), ...delIds]); delIds = del;
+  const map = new Map(); (remote && remote.events || []).forEach(e => map.set(e.id, e)); events.forEach(e => map.set(e.id, e));
+  return [...map.values()].filter(e => !del.has(e.id)).sort((a,b) => a.t-b.t);
+}
+async function pullRemoteTags(){
+  if(!teamOn || !db || !curKey) return; const r = await load(curKey); if(!r || !Array.isArray(r.events)) return;
+  const before = new Set(events.map(e => e.id)), merged = mergeEvents(r), added = merged.filter(e => !before.has(e.id)).length, removed = events.length + added - merged.length;
+  if(added || removed){ events = merged; renderEvents(); if(added) toast(`팀원이 태그 ${added}개를 더했어요.`); }
+}
+
+$('mlReload').onclick = mlLoad;
 /* ---------- boot ---------- */
 function start(d){
   if(d && d.tac && Array.isArray(d.tac.steps)) tac = d.tac;
   const md = (d && d.match) || LS.get('match_draft'); if(md && Array.isArray(md.log)){ M = {...newMatch(), ...md, running:false}; if(md.names){ $('mUs').value = md.names[0]; $('mOpp').value = md.names[1]; } }
   mRender(); mStartTick(); renderPast(); loadSession(); loadCup();
-  renderBoard(); renderEvents(); renderPlays(); loadRoster(); renderTeam(); drawMini(); drawGm(); evInit(); loadDues(); loadPlan(); renderTeamMode();
+  renderBoard(); renderEvents(); renderPlays(); loadRoster(); renderTeam(); drawMini(); drawGm(); evInit(); loadDues(); loadPlan(); renderTeamMode(); mlLoad(); renderFix();
   showTab(location.hash.slice(1));
   initCaps();
 }
