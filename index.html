@@ -46,6 +46,11 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
 .hdbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tmpill{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid #2b3447;background:#1a2030;color:#fff;font-weight:900;font-size:14px}
 .tmpill.live{background:#1f9d55;border-color:#1f9d55}
+.hdbtns{display:flex;gap:8px}
+#appRe i{display:inline-block;font-style:normal;margin-right:4px}
+#appRe.busy i{animation:reSpin .8s linear infinite}
+@keyframes reSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#appRe.busy i{animation:none}}
 #tmDlg{border:0;border-radius:16px;padding:0;overflow:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 #tmDlg::backdrop{background:rgba(0,0,0,.55)}
 #tmDlg .dlg{padding:18px 18px 20px}
@@ -83,7 +88,7 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
     <button id="tabMoney" role="tab" aria-selected="false">회계</button>
     <button id="tabSquad" role="tab" aria-selected="false">선수단</button>
   </div>
-  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.22-1</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
+  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.22-2</div><div id="saveState">저장 위치 확인 중…</div><div class="hdbtns"><button id="appRe" class="tmpill"><i aria-hidden="true">↻</i><span>새로고침</span></button><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div></div>
 </div></header>
 
 <style>
@@ -3560,13 +3565,39 @@ $('nList').addEventListener('click', async e => {
   if(b.dataset.ndel){ if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = '정말 삭제?'; return; } const id = b.dataset.ndel; NOTICES = NOTICES.filter(x => x.id!==id); if(noticeEdit===id) nReset(); await saveNotice(); toast('공지를 지웠어요.'); }
 });
 
+/* ---------- refresh button: newest records in Claude, newest app version on the website ---------- */
+const waitMs = ms => new Promise(r => setTimeout(r, ms));
+$('appRe').onclick = async () => {
+  const b = $('appRe'), lab = b.querySelector('span'); if(b.disabled) return;
+  b.disabled = true; b.classList.add('busy'); lab.textContent = '확인 중…';
+  try{
+    await waitMs(1000); /* let delayed saves finish before reading again */
+    if(db && uid){
+      await db.doc('team_meta/settings').get(); /* offline: stop here so nothing on screen is emptied */
+      for(let i = 0; i < 20 && duesSaving; i++) await waitMs(200);
+      await Promise.all([loadRoster(), renderPlays(), renderPast(), loadCup(), loadSession(), loadPlan(), duesSaving ? 0 : loadDues(), loadNotice(), curKey ? pullRemoteTags() : 0]);
+      if(view==='report') renderReport();
+      toast('최신 기록으로 새로고침했어요.');
+    } else if(window.claude && window.claude.use) toast('아직 저장소에 연결하는 중이에요. 잠시 뒤 다시 눌러 주세요.');
+    else {
+      await fetch('./index.html', {method:'HEAD', cache:'no-store'}); /* fails when offline */
+      const now = ($('appVer') || {}).textContent || '', m = (await (await fetch('./index.html', {cache:'no-store'})).text()).match(/id="appVer"[^>]*>([^<]+)</);
+      if(m && m[1]!==now){ toast('새 버전을 불러올게요.'); try{ sessionStorage.setItem('balba_keep', JSON.stringify({tac, view})); }catch(e){} await waitMs(500); location.reload(); return; }
+      toast('이미 최신 버전이에요.');
+    }
+  }catch(e){ toast('새로고침하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+  finally{ b.disabled = false; b.classList.remove('busy'); lab.textContent = '새로고침'; }
+};
+
 /* ---------- boot ---------- */
 function start(d){
+  let keep = null; try{ keep = JSON.parse(sessionStorage.getItem('balba_keep')); sessionStorage.removeItem('balba_keep'); }catch(e){}
+  if(keep && keep.tac && !(d && d.tac)) d = {...(d||{}), tac:keep.tac};
   if(d && d.tac && Array.isArray(d.tac.steps)) tac = d.tac;
   const md = (d && d.match) || LS.get('match_draft'); if(md && Array.isArray(md.log)){ M = {...newMatch(), ...md, running:false}; if(md.names){ $('mUs').value = md.names[0]; $('mOpp').value = md.names[1]; } }
   mRender(); mStartTick(); renderPast(); loadSession(); loadCup();
   renderBoard(); renderEvents(); renderPlays(); loadRoster(); renderTeam(); drawMini(); drawGm(); evInit(); loadDues(); loadPlan(); renderTeamMode(); mlLoad(); renderFix(); renderRoleGuide(); loadNotice();
-  showTab(location.hash.slice(1));
+  showTab((keep && keep.view) || location.hash.slice(1));
   initCaps();
 }
 const hot = window.claude && window.claude.hot;
