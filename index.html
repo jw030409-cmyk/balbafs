@@ -88,7 +88,7 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
     <button id="tabMoney" role="tab" aria-selected="false">회계</button>
     <button id="tabSquad" role="tab" aria-selected="false">선수단</button>
   </div>
-  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.22-2</div><div id="saveState">저장 위치 확인 중…</div><div class="hdbtns"><button id="appRe" class="tmpill"><i aria-hidden="true">↻</i><span>새로고침</span></button><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div></div>
+  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.23-1</div><div id="saveState">저장 위치 확인 중…</div><div class="hdbtns"><button id="appRe" class="tmpill"><i aria-hidden="true">↻</i><span>새로고침</span></button><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div></div>
 </div></header>
 
 <style>
@@ -877,7 +877,7 @@ let teamOn = false, teamWarnAt = 0;
 const PRIVATE = new Set([]);
 const isTeam = id => teamOn && !PRIVATE.has(id);
 const dpath = id => isTeam(id) ? (id==='dues' ? 'team_admin/dues' : 'team_data/'+id) : 'data/users/'+uid+'/'+id;
-function teamWarn(){ if(Date.now() - teamWarnAt < 15000) return; teamWarnAt = Date.now(); toast('팀 기록에 저장할 권한이 없어요. 링크를 공유한 사람에게 \'참여\' 권한을 요청해 주세요.'); }
+function teamWarn(){ if(Date.now() - teamWarnAt < 3000) return; teamWarnAt = Date.now(); toast('팀 기록에 저장할 권한이 없어요. 링크를 공유한 사람에게 \'참여\' 권한을 요청해 주세요.'); }
 async function store(id, val){ if(isTeam(id) && typeof can==='function' && !can(areaOfId(id))){ roleWarn(areaOfId(id)); if(id==='roster') setTimeout(loadRoster, 150); if(id==='cup') setTimeout(loadCup, 150); if(id==='dues') setTimeout(loadDues, 150); return; } if(db&&uid){ try{ await db.doc(dpath(id)).set(val); return; }catch(e){ if(isTeam(id)){ teamWarn(); return; } } } LS.set(id, val); }
 async function load(id){ if(db&&uid){ try{ const s = await db.doc(dpath(id)).get(); if(s.exists) return s.data(); if(isTeam(id)) return null; }catch(e){ if(isTeam(id)) return null; } } return LS.get(id); }
 async function remove(id){ if(isTeam(id) && typeof can==='function' && !can(areaOfId(id))){ roleWarn(areaOfId(id)); return; } if(db&&uid){ try{ await db.doc(dpath(id)).delete(); }catch(e){ if(isTeam(id)) teamWarn(); } } LS.del(id); }
@@ -913,7 +913,7 @@ function saveStateText(){ $('saveState').textContent = db&&uid ? (teamOn ? '저�
 function saveRoster(){ clearTimeout(rosterT); rosterT = setTimeout(() => store('roster', {kind:'roster', players:roster, at:Date.now()}), 500); renderPick(); renderAssign(); }
 const byNo = (a,b) => (parseInt(a.no)||999) - (parseInt(b.no)||999) || a.name.localeCompare(b.name);
 $('addPl').onsubmit = e => {
-  e.preventDefault(); const name = $('plName').value.trim(); if(!name){ $('plName').focus(); return; }
+  e.preventDefault(); const name = $('plName').value.trim(); if(!name){ toast('선수 이름을 먼저 적어 주세요.'); $('plName').focus(); return; }
   roster.push({id:'pl'+Date.now().toString(36), no:$('plNo').value.trim(), name, pos:$('plPos').value}); roster.sort(byNo);
   $('plNo').value = ''; $('plName').value = ''; $('plNo').focus(); saveRoster(); renderSquad();
 };
@@ -1010,7 +1010,8 @@ stage.addEventListener('dragover', e => { e.preventDefault(); $('drop').classLis
 stage.addEventListener('dragleave', () => $('drop').classList.remove('over'));
 stage.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); openFile(e.dataTransfer.files[0]); });
 
-const togglePlay = () => { if(yt){ ytToggle(); return; } if(!vid.src) return; vid.paused ? vid.play() : vid.pause(); };
+const needVid = () => toast('위에서 영상을 먼저 불러와 주세요.');
+const togglePlay = () => { if(yt){ ytToggle(); return; } if(!vid.src){ needVid(); return; } vid.paused ? vid.play() : vid.pause(); };
 /* YouTube mode: the page can't embed YouTube, so a clock runs alongside the video playing in another window */
 let yt = null, ytBase = 0, ytStart = 0, ytRunning = false;
 const ytNow = () => Math.max(0, ytBase + (ytRunning ? (Date.now()-ytStart)/1000 : 0));
@@ -1111,7 +1112,7 @@ $('play').onclick = togglePlay;
 vid.onplay = () => { $('play').textContent = '일시정지'; strokes = []; drawInk(); };
 vid.onpause = () => $('play').textContent = '재생';
 document.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => skip(+b.dataset.skip));
-function skip(s){ if(!vid.src) return; if(Math.abs(s)<1) vid.pause(); vid.currentTime = Math.min(vid.duration||0, Math.max(0, vid.currentTime + s)); }
+function skip(s){ if(!vid.src){ needVid(); return; } if(Math.abs(s)<1) vid.pause(); vid.currentTime = Math.min(vid.duration||0, Math.max(0, vid.currentTime + s)); }
 $('rate').onchange = e => vid.playbackRate = +e.target.value;
 vid.ontimeupdate = () => {
   $('time').textContent = fmt(vid.currentTime)+' / '+fmt(vid.duration);
@@ -1163,8 +1164,8 @@ ink.addEventListener('pointerdown', e => { if(tool==='none') return; ink.setPoin
   cur = tool==='pen' ? {t:'pen',pts:[p],c:color} : {t:tool,a:p,b:p,c:color}; drawInk(); });
 ink.addEventListener('pointermove', e => { if(!cur) return; const p = toN(e); cur.t==='pen' ? cur.pts.push(p) : cur.b = p; drawInk(); });
 ink.addEventListener('pointerup', () => { if(cur) strokes.push(cur); cur = null; drawInk(); });
-$('inkUndo').onclick = () => { strokes.pop(); drawInk(); };
-$('inkClear').onclick = () => { strokes = []; drawInk(); };
+$('inkUndo').onclick = () => { if(!strokes.length) toast('되돌릴 그림이 없어요.'); strokes.pop(); drawInk(); };
+$('inkClear').onclick = () => { if(!strokes.length) toast('지울 그림이 없어요.'); strokes = []; drawInk(); };
 $('snap').onclick = () => {
   if(!vid.videoWidth){ toast('먼저 영상을 불러와 주세요.'); return; }
   const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight;
@@ -1223,7 +1224,7 @@ function renderFlow(){
 }
 const flowRO = new ResizeObserver(() => renderFlow()); flowRO.observe($('flow'));
 $('flow').addEventListener('click', e => { const d = e.target.closest('[data-ft]'); if(!d) return; const t = +d.dataset.ft;
-  if(yt){ window.open(ytLink(t - 3), '_blank', 'noopener'); return; } if(!vid.src) return; vid.currentTime = Math.max(0, t - +$('pre').value); vid.play(); });
+  if(yt){ window.open(ytLink(t - 3), '_blank', 'noopener'); return; } if(!vid.src){ needVid(); return; } vid.currentTime = Math.max(0, t - +$('pre').value); vid.play(); });
 
 /* event locations on a mini court */
 const LINES = `<g fill="none" stroke="#eaf5ee" stroke-width="2" opacity=".8"><rect x="0" y="0" width="400" height="200"/><line x1="200" y1="0" x2="200" y2="200"/><circle cx="200" cy="100" r="30"/><path d="M0 25A60 60 0 0 1 60 85L60 115A60 60 0 0 1 0 175"/><path d="M400 25A60 60 0 0 0 340 85L340 115A60 60 0 0 0 400 175"/><rect x="-8" y="85" width="8" height="30"/><rect x="400" y="85" width="8" height="30"/></g><text x="396" y="14" fill="#ffffff" font-size="13" font-weight="700" text-anchor="end">우리 공격 →</text>`;
@@ -1238,7 +1239,7 @@ $('mini').addEventListener('click', e => { const pt0 = $('mini').createSVGPoint(
   if(askLoc && Date.now() < askLoc.until){ const ev = events.find(x => x.id===askLoc.id); askLoc = null; clearTimeout(askT);
     if(ev){ ev.loc = loc; changed(); toast(`${fmt(ev.t)} ${ev.type}에 위치를 넣었어요.`); drawMini(); return; } }
   pend = loc; drawMini(); });
-$('locClr').onclick = () => { pend = null; drawMini(); };
+$('locClr').onclick = () => { if(!pend) toast('찍어 둔 위치가 없어요.'); pend = null; drawMini(); };
 $('mapType').innerHTML = '<option value="">모든 이벤트</option><option value="슈팅">슈팅 + 골</option>' + EVENTS.filter(n => n!=='슈팅').map(n => `<option>${n}</option>`).join('');
 let mapView = 'dot', mapTok = 0;
 document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { mapView = b.dataset.mv; document.querySelectorAll('[data-mv]').forEach(x => x.classList.toggle('on', x===b)); renderMap(); });
@@ -1486,7 +1487,7 @@ $('fUs').innerHTML = $('fOpp').innerHTML = names.map(n => `<option>${n}</option>
 $('fOpp').value = names[1];
 function formation(n, side){ const o = {}; FORM[n].forEach(([x,y],i) => o[(side==='us'?'h':'a')+(i+1)] = side==='us' ? {x,y} : {x:400-x, y:200-y}); return o; }
 const blank = () => ({steps:[{p:{...formation(names[0],'us'), ...formation(names[1],'opp'), ball:{x:200,y:100}}, d:[]}], cur:0, opp:true, name:'', id:null});
-let tac = blank(), hist = [], btool = 'move', bcolor = COLORS[0], playing = false;
+let tac = blank(), hist = [], btool = 'move', bcolor = COLORS[0], playing = false, playTok = 0;
 const step = () => tac.steps[tac.cur];
 const snap = () => { hist.push(JSON.stringify(tac)); if(hist.length>60) hist.shift(); };
 function undo(){ const s = hist.pop(); if(!s){ toast('되돌릴 작업이 없어요.'); return; } tac = JSON.parse(s); renderBoard(); }
@@ -1612,7 +1613,7 @@ function applyToNext(d){
   return true;
 }
 svg.addEventListener('pointerdown', e => {
-  if(playing) return;
+  if(playing){ playing = false; toast('재생을 멈췄어요. 이제 선수를 옮길 수 있어요.'); return; }
   const p = pt(e), g = e.target.closest('.pc'), d = e.target.closest('[data-d]');
   if(btool==='erase'){ if(d && +d.dataset.d>-1){ snap(); step().d.splice(+d.dataset.d,1); renderBoard(); } return; }
   if(g && btool==='move'){ snap(); const q = step().p[g.dataset.id]; drag = {id:g.dataset.id, dx:p.x-q.x, dy:p.y-q.y, from:{x:q.x, y:q.y}}; svg.setPointerCapture(e.pointerId); return; }
@@ -1644,15 +1645,15 @@ svg.addEventListener('pointerup', () => {
 document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { btool = b.dataset.bt; document.querySelectorAll('[data-bt]').forEach(x => x.classList.toggle('on', x===b)); });
 swatches($('swB'), c => bcolor = c);
 $('bUndo').onclick = undo;
-$('bClearD').onclick = () => { snap(); step().d = []; renderBoard(); };
+$('bClearD').onclick = () => { if(!step().d.length){ toast('이 단계에는 지울 그림이 없어요.'); return; } snap(); step().d = []; renderBoard(); };
 $('bOpp').onclick = () => { tac.opp = !tac.opp; renderBoard(); };
 function applyForm(f){ snap(); const s = step().p; for(const id in f){ const from = {...s[id]}; s[id] = f[id]; carry(id, from, f[id]); } renderBoard(); }
 $('fUsGo').onclick = () => { applyForm(formation($('fUs').value,'us')); tac.roles = null; roleCache = null; renderBoard(); };
-$('fOppGo').onclick = () => applyForm(formation($('fOpp').value,'opp'));
+$('fOppGo').onclick = () => { applyForm(formation($('fOpp').value,'opp')); toast('상대 대형을 ' + $('fOpp').selectedOptions[0].textContent + '(으)로 맞췄어요.'); };
 const flip = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); };
 $('sCarry').onclick = () => { carryOn = !carryOn; flip($('sCarry'), carryOn); toast(carryOn ? '옮긴 위치가 뒤 단계에도 이어져요.' : '지금 단계만 바뀌어요.'); };
 $('sGhost').onclick = () => { ghost = !ghost; flip($('sGhost'), ghost); renderBoard(); };
-$('steps').onclick = e => { const b = e.target.closest('[data-s]'); if(b && !playing){ tac.cur = +b.dataset.s; renderBoard(); } };
+$('steps').onclick = e => { const b = e.target.closest('[data-s]'); if(b){ playing = false; tac.cur = +b.dataset.s; renderBoard(); } };
 $('sAdd').onclick = () => {
   snap(); const s = step(), p = JSON.parse(JSON.stringify(s.p));
   let n = 0; s.d.forEach(d => { for(const [id,to] of Object.entries(moves(d))) if(p[id]){ p[id] = {...to}; n++; } });
@@ -1669,14 +1670,15 @@ $('oppNow').onclick = () => {
 };
 $('sDel').onclick = () => { if(tac.steps.length<2){ toast('단계가 하나뿐이에요.'); return; } snap(); tac.steps.splice(tac.cur,1); tac.cur = Math.max(0, tac.cur-1); renderBoard(); };
 $('sPlay').onclick = () => {
-  if(playing){ playing = false; return; }
+  if(playing){ playing = false; $('sPlay').textContent = '▶ 재생'; return; }
   if(tac.steps.length<2){ toast('단계를 2개 이상 만들면 재생할 수 있어요.'); return; }
   playing = true; $('sPlay').textContent = '■ 정지';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let i = 0, t0 = null; const DUR = reduce ? 1 : 1200, HOLD = tac.steps.some(x => x.note) ? 1800 : 500;
-  tac.cur = 0; renderBoard();
+  tac.cur = 0; renderBoard(); const T = tac, tok = ++playTok;
   const frame = ts => {
-    if(!playing){ $('sPlay').textContent = '▶ 재생'; renderBoard(); return; }
+    if(tok!==playTok) return;
+    if(!playing || tac!==T || !tac.steps[i+1]){ playing = false; if(tac.cur >= tac.steps.length) tac.cur = tac.steps.length-1; $('sPlay').textContent = '▶ 재생'; renderBoard(); return; }
     if(t0===null) t0 = ts;
     const k = Math.min(1, Math.max(0, (ts - t0 - HOLD) / DUR)), e = k<.5 ? 2*k*k : 1-((-2*k+2)**2)/2;
     const A = tac.steps[i].p, B = tac.steps[i+1].p, P = {};
@@ -2145,7 +2147,7 @@ function mRender(){
 function mStartTick(){ clearInterval(mTick); mTick = setInterval(() => {
   const e = elapsed(), dt = e - (M.lastE||0); if(dt > 0 && dt < 5){ (M.on||[]).forEach(id => M.mins[id] = (M.mins[id]||0) + dt); } M.lastE = e; tickSubs(); if(M.running && elapsed() >= M.len){ M.base = M.len; M.running = false; toast((M.half===1?'전반':'후반')+' 종료!'); mDraft(); } mRender(); }, 250); }
 $('mRun').onclick = () => { if(M.running){ M.base = elapsed(); M.running = false; } else { if(elapsed() >= M.len){ toast('시간이 끝났어요. 후반 시작이나 리셋을 눌러 주세요.'); return; } M.start = Date.now(); M.running = true; } mDraft(); mRender(); };
-$('mReset').onclick = () => { M.base = 0; M.running = false; M.lastE = 0; mDraft(); mRender(); };
+$('mReset').onclick = () => { toast('시계를 0:00으로 돌렸어요.'); M.base = 0; M.running = false; M.lastE = 0; mDraft(); mRender(); };
 $('mNext').onclick = () => { if(M.half===2){ toast('이미 후반이에요.'); return; } M.half = 2; M.base = 0; M.running = false; M.lastE = 0; M.fouls = {us:0,opp:0}; M.to = {us:false,opp:false}; mDraft(); mRender(); toast('후반 시작 준비 완료. 누적 반칙과 타임아웃이 새로 시작돼요.'); };
 $('mLen').onchange = e => { M.len = +e.target.value*60; mDraft(); mRender(); };
 $('mUs').oninput = $('mOpp').oninput = () => { mRender(); mDraft(); };
@@ -2223,7 +2225,7 @@ const nGroups = () => C().fmt==='league' ? 1 : Math.max(1, Math.min(8, C().group
 const groups = () => [...new Set(cup.teams.map(t => t.g).filter(Boolean))].sort();
 const gLabel = g => C().fmt==='league' || nGroups()===1 ? '풀리그' : g+'조';
 $('cName').oninput = saveCup;
-$('cAdd').onsubmit = e => { e.preventDefault(); const n = $('cTeam').value.trim(); if(!n) return; if(cup.teams.some(t => t.name===n)){ toast('이미 있는 팀이에요.'); return; }
+$('cAdd').onsubmit = e => { e.preventDefault(); const n = $('cTeam').value.trim(); if(!n){ toast('참가팀 이름을 먼저 적어 주세요.'); $('cTeam').focus(); return; } if(cup.teams.some(t => t.name===n)){ toast('이미 있는 팀이에요.'); return; }
   cup.teams.push({id:'t'+Date.now().toString(36), name:n, g:C().fmt==='league' ? 'A' : ''}); $('cTeam').value = ''; $('cTeam').focus(); saveCup(); renderCup(); };
 $('cTeams').addEventListener('click', e => {
   const b = e.target.closest('[data-crm]'); if(!b) return; const id = b.dataset.crm;
@@ -2343,7 +2345,7 @@ $('cMatches').addEventListener('change', e => {
   else { const v = el.value.trim(); m[k] = v==='' ? null : Math.max(0, parseInt(v)||0); if(m.sa!==m.sb) m.pk = null; }
   koSync(); saveCup(); renderCup();
 });
-$('cGoal').onsubmit = e => { e.preventDefault(); const n = $('cGName').value.trim(), t = $('cGTeam').value; if(!n){ $('cGName').focus(); return; }
+$('cGoal').onsubmit = e => { e.preventDefault(); const n = $('cGName').value.trim(), t = $('cGTeam').value; if(!n){ toast('골 넣은 선수 이름을 먼저 적어 주세요.'); $('cGName').focus(); return; }
   const k = n+'|'+t; cup.scorers[k] = (cup.scorers[k]||0) + 1; saveCup(); renderCup(); toast(`${n} 골! (${cup.scorers[k]}골)`); };
 $('cScorers').onclick = e => { const b = e.target.closest('[data-cminus]'); if(!b) return; const k = b.dataset.cminus; cup.scorers[k]--; if(cup.scorers[k] <= 0) delete cup.scorers[k]; saveCup(); renderCup(); };
 function fixturesStale(){
@@ -2396,8 +2398,8 @@ function renderAtt(){
   $('attInfo').textContent = roster.length ? `출석 ${present.size}명 / ${roster.length}명` : '';
 }
 $('att').onclick = e => { const b = e.target.closest('[data-att]'); if(!b) return; const id = b.dataset.att; present.has(id) ? present.delete(id) : present.add(id); renderAtt(); renderRpe(); renderWatch(); };
-$('tAll').onclick = () => { roster.forEach(p => present.add(p.id)); renderAtt(); renderRpe(); renderWatch(); };
-$('tNone').onclick = () => { present.clear(); renderAtt(); renderRpe(); renderWatch(); };
+$('tAll').onclick = () => { if(!roster.length){ toast('선수단 탭에서 선수를 먼저 추가해 주세요.'); return; } roster.forEach(p => present.add(p.id)); renderAtt(); renderRpe(); renderWatch(); };
+$('tNone').onclick = () => { if(!present.size) toast('체크된 사람이 없어요.'); present.clear(); renderAtt(); renderRpe(); renderWatch(); };
 async function loadSession(){
   const v = await load('s_'+$('tDate').value);
   present = new Set(v && Array.isArray(v.present) ? v.present : []); rpe = v && v.rpe ? {...v.rpe} : {}; watch = v && v.watch ? JSON.parse(JSON.stringify(v.watch)) : {};
@@ -2723,7 +2725,7 @@ $('bPres').onclick = () => {
 function presExit(){ document.body.classList.remove('present'); $('stepNote').readOnly = false; clearInterval(presT); try{ if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); }catch(e){} }
 $('prExit').onclick = presExit;
 document.addEventListener('fullscreenchange', () => { if(!document.fullscreenElement && document.body.classList.contains('present')) presExit(); });
-const presGo = d => { if(playing) return; tac.cur = Math.min(tac.steps.length-1, Math.max(0, tac.cur + d)); renderBoard(); presLab(); };
+const presGo = d => { playing = false; tac.cur = Math.min(tac.steps.length-1, Math.max(0, tac.cur + d)); renderBoard(); presLab(); };
 $('prPrev').onclick = () => presGo(-1); $('prNext').onclick = () => presGo(1);
 $('prPlay').onclick = () => { $('sPlay').click(); presLab(); };
 document.addEventListener('keydown', e => {
@@ -2856,12 +2858,12 @@ async function loadPlan(){ const date = $('tDate').value; const v = await load('
 function savePlan(){ const date = $('tDate').value; clearTimeout(planT); planT = setTimeout(async () => { await store('plan_'+date, {kind:'tplan', date, items:plan, at:Date.now()}); indexLS('tplan', 'plan_'+date, plan.length > 0); }, 400); }
 function renderPlan(){
   const d = new Date($('tDate').value+'T00:00'); $('planDay').textContent = isNaN(d) ? '' : `${d.getMonth()+1}월 ${d.getDate()}일(${WD[d.getDay()]})`;
-  $('plan').innerHTML = plan.map((it,i) => `<li><div><span class="cat">${esc(it.cat||'직접')}</span><b>${esc(it.name)}</b>${it.how ? `<small>${esc(it.how)}</small>` : ''}</div><input type="number" inputmode="numeric" min="1" max="120" value="${+it.min||0}" data-pm="${i}" aria-label="${esc(it.name)} 시간(분)"><div class="ops">${it.play ? `<button data-pplay="${i}" title="작전판에서 열기">작전판</button>` : ''}<button data-pup="${i}" aria-label="위로">↑</button><button data-pdown="${i}" aria-label="아래로">↓</button><button data-pdel="${i}" aria-label="빼기">✕</button></div></li>`).join('');
+  $('plan').innerHTML = plan.map((it,i) => `<li><div><span class="cat">${esc(it.cat||'직접')}</span><b>${esc(it.name)}</b>${it.how ? `<small>${esc(it.how)}</small>` : ''}</div><input type="number" inputmode="numeric" min="1" max="120" value="${+it.min||0}" data-pm="${i}" aria-label="${esc(it.name)} 시간(분)"><div class="ops">${it.play ? `<button data-pplay="${i}" title="작전판에서 열기">작전판</button>` : ''}<button data-pup="${i}" aria-label="위로" ${i ? '' : 'disabled'}>↑</button><button data-pdown="${i}" aria-label="아래로" ${i < plan.length-1 ? '' : 'disabled'}>↓</button><button data-pdel="${i}" aria-label="빼기">✕</button></div></li>`).join('');
   const tot = plan.reduce((a,it) => a + (+it.min||0), 0), dur = +$('tDur').value;
   $('planSum').innerHTML = plan.length ? `총 <b>${tot}분</b> / 훈련 시간 ${dur}분 · ${tot <= dur ? `<span>${dur-tot}분 남음</span>` : `<b style="color:var(--opp)">${tot-dur}분 초과</b>`}` : '<span class="muted">메뉴를 추가하거나 \'기본 구성 채우기\'를 눌러 보세요.</span>';
 }
 $('drAdd').onclick = () => { const d = DRILLS[+$('drSel').value]; if(!d) return; plan.push({...d}); renderPlan(); savePlan(); };
-$('drCustomAdd').onclick = () => { const n = $('drCustom').value.trim(); if(!n){ $('drCustom').focus(); return; } plan.push({cat:'직접', name:n, min:10, how:''}); $('drCustom').value = ''; renderPlan(); savePlan(); };
+$('drCustomAdd').onclick = () => { const n = $('drCustom').value.trim(); if(!n){ toast('훈련 이름을 먼저 적어 주세요.'); $('drCustom').focus(); return; } plan.push({cat:'직접', name:n, min:10, how:''}); $('drCustom').value = ''; renderPlan(); savePlan(); };
 $('plan').addEventListener('change', e => { const i = e.target.dataset.pm; if(i==null) return; plan[+i].min = Math.max(1, Math.min(120, parseInt(e.target.value)||1)); renderPlan(); savePlan(); });
 $('plan').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return; const d = b.dataset;
@@ -2938,7 +2940,7 @@ function lgDueSync(term, plId, paid){
 }
 function lgDueAmt(term){ const a = duAmt(dues.terms[term] || {}); lgList().forEach(e => { if(e.src && e.src.startsWith(`due:${term}:`)) e.amt = a; }); }
 function lgSetType(t){ lgType = t; $('lgIn').classList.toggle('on', t==='in'); $('lgOut').classList.toggle('on', t==='out'); $('lgOut').classList.toggle('opp', t==='out'); $('lgCat').innerHTML = LG_CAT[t].map(c => `<option>${c}</option>`).join(''); }
-$('lgIn').onclick = () => lgSetType('in'); $('lgOut').onclick = () => lgSetType('out');
+$('lgIn').onclick = () => { lgSetType('in'); $('lgAmt').focus(); toast('수입 금액을 적고 적기를 눌러 주세요.'); }; $('lgOut').onclick = () => { lgSetType('out'); $('lgAmt').focus(); toast('지출 금액을 적고 적기를 눌러 주세요.'); };
 $('lgDate').value = today(); lgSetType('in');
 $('lgAdd').onclick = () => {
   if(teamOn && db && ROLES && !can('dues')){ roleWarn('dues'); return; }
@@ -3104,7 +3106,7 @@ $('rpMake').onclick = async () => {
   const wrapC = t => { const out = []; let line = ''; for(const ch of t){ if(x.measureText(line + ch).width > 920){ out.push(line); line = ch; } else line += ch; } if(line) out.push(line); return out; };
   for(const t of [...rpData.pros.map(t => '👍 '+t), ...rpData.cons.map(t => '🔧 '+t)].slice(0, 3)){ for(const l of wrapC(t).slice(0, 2)){ if(y > 1250) break; x.fillText(l, 80, y); y += 42; } y += 14; }
   const d0 = new Date(); txt(`발바FS · ${d0.getFullYear()}.${d0.getMonth()+1}.${d0.getDate()}`, W-80, H-50, '700 #px '+B, 28, 'rgba(255,255,255,.6)', 500, 'right');
-  c.toBlob(b => { rpBlob = b; $('rpCardImg').src = URL.createObjectURL(b); $('rpCardImg').style.display = 'block'; $('rpSave').style.display = ''; }, 'image/png');
+  c.toBlob(b => { rpBlob = b; $('rpCardImg').src = URL.createObjectURL(b); $('rpCardImg').style.display = 'block'; $('rpSave').style.display = ''; $('rpCardImg').scrollIntoView({behavior:'smooth', block:'nearest'}); toast('카드를 만들었어요. 아래에서 확인하고 저장하세요.'); }, 'image/png');
 };
 $('rpSave').onclick = () => rpBlob && rpData && save(`발바FS_${rpData.p.name}_리포트.png`, rpBlob);
 async function renderReport(){ await renderScout(); await renderPlayerRep(); }
@@ -3125,11 +3127,11 @@ function myRole(){ if(!ROLES) return null; return (ROLES.roles||{})[uid] || (ROL
 function isPres(){ if(!teamOn || !db) return false; if(!ROLES) return tmSettingsBy===uid; return ROLES.pres===uid || myRole()==='pres'; }
 function can(area){ if(!teamOn || !db || !ROLES || !area) return true; if(myRole()==='pres') return true; const d = (ROLES.defs||{})[myRole()]; return !!(d && (d.areas||[]).includes(area)); }
 function whoCan(area){ if(!ROLES) return ''; return Object.values(ROLES.defs||{}).filter(d => (d.areas||[]).includes(area)).map(d => d.name).join(', ') || '없음'; }
-function roleWarn(area){ if(Date.now() - roleWarnAt < 4000) return; roleWarnAt = Date.now(); toast(`${areaName(area)}은(는) ${whoCan(area)} 역할만 저장할 수 있어요. 지금 내 역할: ${(ROLES.defs[myRole()]||{}).name || '일반 부원'}`); }
+function roleWarn(area){ if(Date.now() - roleWarnAt < 1200) return; roleWarnAt = Date.now(); toast(`${areaName(area)}은(는) ${whoCan(area)} 역할만 저장할 수 있어요. 지금 내 역할: ${(ROLES.defs[myRole()]||{}).name || '일반 부원'}`); }
 var tmSettingsBy = null;
 function watchRoles(){
   if(rolesOn || !db) return; rolesOn = true;
-  try{ db.doc('team_meta/roles').onSnapshot(sn => { ROLES = sn.exists ? JSON.parse(JSON.stringify(sn.data())) : null; if(ROLES){ ROLES.defs = ROLES.defs || DEF_ROLES; ROLES.roles = ROLES.roles || {}; } roleRefresh(); }, () => {}); }catch(e){}
+  try{ db.doc('team_meta/roles').onSnapshot(sn => { ROLES = sn.exists ? JSON.parse(JSON.stringify(sn.data())) : null; if(ROLES){ ROLES.defs = ROLES.defs || DEF_ROLES; ROLES.roles = ROLES.roles || {}; if(!ROLES.nv){ ROLES.nv = 1; /* roles saved before the notice tab existed */ ['pres','vice'].forEach(k => { const d = ROLES.defs[k]; if(d && !(d.areas||[]).includes('notice')) d.areas = ['notice', ...(d.areas||[])]; }); } } roleRefresh(); }, () => {}); }catch(e){}
   try{ db.collection('team_members').onSnapshot(q => { MEMBERS = {}; q.docs.forEach(d => { const v = d.data(); if(v && v.name) MEMBERS[d.id] = v; }); roleRefresh(); }, () => {}); }catch(e){}
   try{ db.doc('team_meta/settings').get().then(sn => { tmSettingsBy = sn.exists ? sn.data().by : null; roleRefresh(); }); }catch(e){}
 }
@@ -3170,7 +3172,7 @@ function renderRoles(){
 }
 document.addEventListener('click', async e => {
   const t = e.target; if(!t.closest || !t.closest('#tmRoles')) return;
-  if(t.id==='tmMySave'){ const n = $('tmMyName').value.trim(); if(!n){ $('tmMyName').focus(); return; } try{ await db.doc('team_members/'+uid).set({name:n, at:Date.now()}); toast('이름을 등록했어요.'); }catch(err){ toast('이름을 저장하지 못했어요. 링크를 공유한 사람에게 \'참여\' 권한을 요청해 주세요.'); } }
+  if(t.id==='tmMySave'){ const n = $('tmMyName').value.trim(); if(!n){ toast('내 이름을 먼저 적어 주세요.'); $('tmMyName').focus(); return; } try{ await db.doc('team_members/'+uid).set({name:n, at:Date.now()}); toast('이름을 등록했어요.'); }catch(err){ toast('이름을 저장하지 못했어요. 링크를 공유한 사람에게 \'참여\' 권한을 요청해 주세요.'); } }
   if(t.id==='tmRolesInit'){ await initRoles(); toast('운영진 관리를 시작했어요. 이정원 님이 회장이에요.'); }
   if(t.id==='tmAddRole'){ const n = $('tmNewRole').value.trim(); if(!n) return; const k = 'r'+Date.now().toString(36); ROLES.defs[k] = {name:n, areas:[]}; await saveRoles(); }
   if(t.dataset && t.dataset.rdel){ const k = t.dataset.rdel; if(!t.dataset.sure){ t.dataset.sure = 1; t.textContent = '정말?'; return; } delete ROLES.defs[k]; Object.keys(ROLES.roles).forEach(id => { if(ROLES.roles[id]===k) ROLES.roles[id] = 'member'; }); await saveRoles(); }
@@ -3342,7 +3344,7 @@ $('cdPaste').onclick = async () => {
   $('cdIn').focus(); toast('복사한 기록 코드를 아래 칸에 붙여넣고 "합치기"를 누르세요.');
 };
 $('cdMerge').onclick = async () => {
-  const t = $('cdIn').value.trim(); if(!t){ $('cdIn').focus(); return; }
+  const t = $('cdIn').value.trim(); if(!t){ toast('받은 코드를 먼저 붙여넣어 주세요.'); $('cdIn').focus(); return; }
   try{ await importTeamData(await unpackCode(t)); $('cdIn').value = ''; $('cdIn').hidden = true; $('cdInRow').hidden = true; }
   catch(e){ toast('기록 코드를 읽지 못했어요. 처음부터 끝까지 다 복사됐는지 확인해 주세요.'); }
 };
@@ -3522,7 +3524,7 @@ async function pullRemoteTags(){
   if(added || removed){ events = merged; renderEvents(); if(added) toast(`팀원이 태그 ${added}개를 더했어요.`); }
 }
 
-$('mlReload').onclick = mlLoad;
+$('mlReload').onclick = async () => { await mlLoad(); toast(mlList.length ? `경기 기록 ${mlList.length}개를 불러왔어요.` : '저장된 경기 기록이 없어요. 경기 기록 탭에서 먼저 저장해 주세요.'); };
 /* ---------- notices ---------- */
 let NOTICES = [], noticeEdit = null;
 const NCOL = {'일반':'#64748b', '훈련':'#16a34a', '경기':'#2563eb', '회비':'#d97706', '모집':'#db2777'};
