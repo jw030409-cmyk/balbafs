@@ -83,7 +83,7 @@ header{background:#0b0d12;color:#fff;border-bottom:4px solid var(--acc)}
     <button id="tabMoney" role="tab" aria-selected="false">회계</button>
     <button id="tabSquad" role="tab" aria-selected="false">선수단</button>
   </div>
-  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.21-4</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
+  <div class="hdbar"><div id="appVer" style="font-size:11px;opacity:.55;margin-top:2px">앱 버전 2026.12.22-1</div><div id="saveState">저장 위치 확인 중…</div><button id="tmOpen" class="tmpill" aria-haspopup="dialog">👥 팀 공유</button></div>
 </div></header>
 
 <style>
@@ -760,6 +760,7 @@ td.top{background:color-mix(in srgb,var(--acc) 45%,transparent);font-weight:900}
 <style>#viewMoney{display:none}
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
 @media(max-width:980px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.lglocal{margin:10px 0;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#5a4300;border:1px solid #f0c75e;font-size:14px}
 .lgtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
 .lgtiles div{padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
 .lgtiles small{display:block;color:var(--mute);font-size:12px}
@@ -787,6 +788,9 @@ td.top{background:color-mix(in srgb,var(--acc) 45%,transparent);font-weight:900}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">동아리 가계부</h2><select id="lgMonth" aria-label="기간"></select></div>
       <p id="lgLock" class="muted" hidden></p>
+      <div id="lgLocal" class="lglocal" hidden><b>📱 이 가계부는 이 휴대폰에만 저장돼요.</b> 운영진과 같이 보려면 Claude 앱(운영진용)에서 적거나, 아래 버튼으로 운영진 가계부에 보내세요.
+        <div class="row" style="margin-top:8px"><button id="lgSend" class="on">📤 운영진 가계부로 보내기</button></div></div>
+      <div id="lgRecv" hidden class="row" style="margin-top:8px"><button id="lgRecvBtn">📥 휴대폰에서 보낸 가계부 받기</button></div>
       <div id="lgBody">
         <div class="team" style="margin-top:10px"><button id="lgIn" class="on">+ 수입</button><button id="lgOut">− 지출</button></div>
         <div class="lgform"><input id="lgAmt" type="text" inputmode="numeric" placeholder="금액 (원)" aria-label="금액"><select id="lgCat" aria-label="분류"></select><input id="lgDate" type="date" aria-label="날짜" class="dt"><input id="lgMemo" type="text" placeholder="메모 (예: 3월 구장비)" aria-label="메모"></div>
@@ -2882,8 +2886,23 @@ IDX.tplan = 'tplans';
 
 /* ---------- dues (Spond style payments tracker) ---------- */
 var dues = {kind:'dues', terms:{}, cur:''}, duesT;
-async function loadDues(){ const v = await load('dues'); if(v && v.terms) dues = {kind:'dues', terms:v.terms, cur:v.cur||'', ledger:Array.isArray(v.ledger) ? v.ledger : [], open:+v.open||0}; $('duTerm').value = dues.cur || ''; renderDues(); if(typeof renderLedger==='function') renderLedger(); }
-const saveDues = () => { clearTimeout(duesT); duesT = setTimeout(() => store('dues', {...dues, at:Date.now()}), 400); };
+async function loadDues(){ const v = await load('dues'); if(v && v.terms) dues = {kind:'dues', terms:v.terms, cur:v.cur||'', ledger:Array.isArray(v.ledger) ? v.ledger : [], ledgerDel:v.ledgerDel||[], open:+v.open||0}; watchDues(); $('duTerm').value = dues.cur || ''; renderDues(); if(typeof renderLedger==='function') renderLedger(); }
+function mergeDues(r){
+  if(!r || !r.terms) return;
+  const del = new Set([...(r.ledgerDel||[]), ...(dues.ledgerDel||[])]), map = new Map();
+  (r.ledger||[]).forEach(e => map.set(e.id, e)); (dues.ledger||[]).forEach(e => map.set(e.id, e));
+  dues.ledger = [...map.values()].filter(e => !del.has(e.id)); dues.ledgerDel = [...del].slice(-500);
+  for(const [t, T] of Object.entries(r.terms)){ if(!dues.terms[t]) dues.terms[t] = T; }
+  if(!dues.open && r.open) dues.open = r.open;
+}
+var duesSaving = false;
+const saveDues = () => { duesSaving = true; clearTimeout(duesT); duesT = setTimeout(async () => { if(teamOn && db){ try{ mergeDues(await load('dues')); }catch(e){} } await store('dues', {...dues, at:Date.now()}); duesSaving = false; renderLedger(); }, 400); };
+/* live: other staff see ledger and dues changes without reloading */
+let duesWatchOn = false;
+function watchDues(){ if(duesWatchOn || !db || !teamOn) return; duesWatchOn = true;
+  try{ db.doc('team_admin/dues').onSnapshot(sn => { if(!sn.exists) return; const v = sn.data(); if(!v || !v.terms) return; const rDel = new Set(v.ledgerDel||[]), lDel = new Set(dues.ledgerDel||[]), map = new Map((v.ledger||[]).map(e => [e.id, e]));
+    (dues.ledger||[]).forEach(e => { if(!map.has(e.id) && !rDel.has(e.id)) map.set(e.id, e); });
+    dues = {kind:'dues', terms:duesSaving ? dues.terms : JSON.parse(JSON.stringify(v.terms)), cur:dues.cur || v.cur || '', ledger:JSON.parse(JSON.stringify([...map.values()].filter(e => !lDel.has(e.id)))), ledgerDel:[...new Set([...rDel, ...lDel])], open:duesSaving ? dues.open : (+v.open||0)}; renderDues(); renderLedger(); }, () => {}); }catch(e){} }
 const duTerm = () => $('duTerm').value.trim(), duAmt = T => parseInt(String(T.amt||'').replace(/\D/g, '')) || 0;
 const duEnsure = () => { const t = duTerm(); if(!t){ toast('기간을 먼저 적어 주세요 (예: 2027-1학기).'); $('duTerm').focus(); return null; } dues.cur = t; return dues.terms[t] = dues.terms[t] || {amt:'', paid:{}}; };
 function renderDues(){
@@ -2910,7 +2929,7 @@ const lgList = () => (dues.ledger = Array.isArray(dues.ledger) ? dues.ledger : [
 function lgDueSync(term, plId, paid){
   const L = lgList(), src = `due:${term}:${plId}`, i = L.findIndex(e => e.src===src), T = dues.terms[term] || {}, a = duAmt(T);
   if(paid && i < 0 && a) L.push({id:newId(), date:today(), type:'in', cat:'회비', amt:a, memo:`${(roster.find(p => p.id===plId)||{}).name || '부원'} · ${term} 회비`, src, by:(MEMBERS && MEMBERS[uid] ? MEMBERS[uid].name : '')});
-  if(!paid && i > -1) L.splice(i, 1);
+  if(!paid && i > -1){ dues.ledgerDel = [...(dues.ledgerDel||[]), L[i].id]; L.splice(i, 1); }
 }
 function lgDueAmt(term){ const a = duAmt(dues.terms[term] || {}); lgList().forEach(e => { if(e.src && e.src.startsWith(`due:${term}:`)) e.amt = a; }); }
 function lgSetType(t){ lgType = t; $('lgIn').classList.toggle('on', t==='in'); $('lgOut').classList.toggle('on', t==='out'); $('lgOut').classList.toggle('opp', t==='out'); $('lgCat').innerHTML = LG_CAT[t].map(c => `<option>${c}</option>`).join(''); }
@@ -2927,10 +2946,11 @@ $('lgMemo').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDef
 $('lgOpen').onchange = () => { dues.open = parseInt(String($('lgOpen').value).replace(/\D/g, '')) || 0; saveDues(); renderLedger(); };
 $('lgMonth').onchange = () => renderLedger();
 $('lgRows').addEventListener('click', e => { const b = e.target.closest('[data-lgdel]'); if(!b) return; if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = '삭제?'; return; } const L = lgList(), i = L.findIndex(x => x.id===b.dataset.lgdel); if(i > -1){ const x = L[i];
-  if(x.src && x.src.startsWith('due:')){ const [, term, pid] = x.src.split(':'); if(dues.terms[term]) delete dues.terms[term].paid[pid]; renderDues(); } L.splice(i, 1); saveDues(); renderLedger(); } });
+  if(x.src && x.src.startsWith('due:')){ const [, term, pid] = x.src.split(':'); if(dues.terms[term]) delete dues.terms[term].paid[pid]; renderDues(); } L.splice(i, 1); dues.ledgerDel = [...(dues.ledgerDel||[]), x.id]; saveDues(); renderLedger(); } });
 function lgMonths(){ return [...new Set(lgList().map(e => e.date.slice(0, 7)))].sort().reverse(); }
 function renderLedger(){
   const box = $('lgBody'); if(!box) return;
+  $('lgLocal').hidden = !!db; $('lgRecv').hidden = !(db && teamOn);
   if(teamOn && db && ROLES && !can('dues')){ box.hidden = true; $('lgLock').hidden = false; $('lgLock').textContent = '가계부는 ' + whoCan('dues') + ' 역할만 볼 수 있어요.'; return; }
   box.hidden = false; $('lgLock').hidden = true;
   const L = lgList().slice().sort((a,b) => b.date.localeCompare(a.date) || 0), open = +dues.open || 0;
@@ -2946,6 +2966,19 @@ function renderLedger(){
   $('lgCats').innerHTML = Object.keys(byCat).length ? '<b style="font-size:14px">지출 분류별</b>' + Object.entries(byCat).sort((a,b) => b[1]-a[1]).map(([c,v]) => `<div class="stat" style="grid-template-columns:86px minmax(0,1fr);margin:3px 0"><span>${esc(c)}</span><div class="bar o"><i style="width:${v/mx*100}%"></i><span>${won(v)}</span></div></div>`).join('') : '';
   $('lgRows').innerHTML = rows.length ? rows.map(e => `<li><span class="lgd">${e.date.slice(5).replace('-', '/')}</span><span class="lgm"><b>${esc(e.cat)}</b>${e.memo ? ' · ' + esc(e.memo) : ''}${e.src ? ' <small class="muted">(회비 체크에서 자동)</small>' : ''}${e.by ? ` <span class="byl">${esc(e.by)}</span>` : ''}</span><b class="${e.type==='in' ? 'lgin' : 'lgout'}">${e.type==='in' ? '+' : '-'}${won(e.amt)}</b><button data-lgdel="${esc(e.id)}" aria-label="삭제" style="min-height:32px;padding:0 8px">✕</button></li>`).join('') : '<li class="muted" style="border:0">아직 기록이 없어요. 위에서 수입·지출을 적어 보세요. 회비 납부를 체크하면 자동으로 들어와요.</li>';
 }
+
+/* money code: phone (github.io) ledger → staff ledger in Claude */
+$('lgSend').onclick = async () => {
+  if(!lgList().length && !Object.keys(dues.terms).length){ toast('보낼 가계부 기록이 없어요.'); return; }
+  const code = await packCode({app:'balbaFS', type:'money', v:1, at:new Date().toISOString(), dues:{terms:dues.terms, cur:dues.cur, ledger:dues.ledger||[], open:dues.open||0}, roster});
+  let ok = false; try{ await navigator.clipboard.writeText(code); ok = true; }catch(e){}
+  if(!ok){ const ta = $('cdBox'); ta.hidden = false; ta.value = code; tmDlgOpen(); ta.select(); try{ ok = document.execCommand('copy'); }catch(e){} }
+  toast(ok ? '가계부 코드를 복사했어요. 열리는 Claude 앱의 회계 탭에서 "휴대폰에서 보낸 가계부 받기"를 누르세요.' : '팀 공유 창의 코드를 길게 눌러 복사해 주세요.');
+  if(ok) setTimeout(() => window.open(CLAUDE_APP_URL, '_blank', 'noopener'), 900);
+};
+$('lgRecvBtn').onclick = async () => { let t = ''; try{ t = await navigator.clipboard.readText(); }catch(e){}
+  if(t && /BALBA[01]\./.test(t)){ try{ await importTeamData(await unpackCode(t)); }catch(e){ toast('코드를 읽지 못했어요. 다시 복사해 주세요.'); } return; }
+  tmDlgOpen(); $('cdIn').hidden = false; $('cdInRow').hidden = false; $('cdIn').focus(); toast('복사한 코드를 팀 공유 창 아래 칸에 붙여넣고 "합치기"를 누르세요.'); };
 $('lgCsv').onclick = () => {
   const L = lgList().slice().sort((a,b) => a.date.localeCompare(b.date)); let bal = +dues.open || 0;
   const rows = [['날짜','구분','분류','금액','메모','잔액','적은 사람'], ['','이월','','','',bal,'']].concat(L.map(e => { bal += e.type==='in' ? e.amt : -e.amt; return [e.date, e.type==='in' ? '수입' : '지출', e.cat, e.amt, e.memo || '', bal, e.by || '']; }));
@@ -3180,7 +3213,7 @@ function teamRefresh(){
   if(!(typing && $('viewNotice').contains(act))) loadNotice();
 }
 function teamSwitched(){
-  saveStateText(); renderTeamMode(); subTeamData(); loadNotice();
+  saveStateText(); renderTeamMode(); subTeamData(); loadNotice(); loadDues();
   renderPlays(); renderPast(); loadRoster(); loadSession(); loadCup(); loadPlan(); if(curKey) loadEvents();
   toast(teamOn ? '팀 공유가 켜졌어요. 이제 팀 공용 기록을 보여 드려요.' : '팀 공유가 꺼졌어요. 내 계정 기록을 보여 드려요.');
 }
@@ -3241,6 +3274,15 @@ function remapIds(d, map){
 }
 async function importTeamData(data){
     if(!data || data.app!=='balbaFS') throw new Error('bad');
+    if(data.dues && (data.dues.ledger || data.dues.terms)){
+      if(teamOn && db && ROLES && !can('dues')){ roleWarn('dues'); return; }
+      const before = lgList().length, have = new Set(lgList().map(e => e.id));
+      (data.dues.ledger||[]).forEach(e => { if(e && e.id && !have.has(e.id) && !(dues.ledgerDel||[]).includes(e.id)) dues.ledger.push(e); });
+      for(const [t, T] of Object.entries(data.dues.terms||{})){ const cur = dues.terms[t] = dues.terms[t] || {amt:T.amt||'', paid:{}}; if(!cur.amt && T.amt) cur.amt = T.amt;
+        for(const [pid, d] of Object.entries(T.paid||{})){ const p0 = (data.roster||[]).find(x => x.id===pid), mine = roster.find(x => x.id===pid) || (p0 && roster.find(x => x.name===p0.name)); if(mine && !cur.paid[mine.id]) cur.paid[mine.id] = d; } }
+      if(!dues.cur && data.dues.cur) dues.cur = data.dues.cur; if(!dues.open && data.dues.open) dues.open = data.dues.open;
+      saveDues(); renderDues(); renderLedger(); toast(`휴대폰 가계부 기록 ${lgList().length - before}개를 운영진 가계부에 합쳤어요.`); if(data.type==='money') return;
+    }
     const map = {}; let addP = 0;
     if(Array.isArray(data.roster)){
       const next = [...roster];

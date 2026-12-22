@@ -1,5 +1,5 @@
 /* 발바FS 서비스 워커 — 인터넷이 되면 항상 최신 앱을, 안 되면 저장해 둔 앱을 열어요 */
-const VERSION = 'balbafs-v5';
+const VERSION = 'balbafs-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting()));
